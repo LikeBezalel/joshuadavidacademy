@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+/*
+ * Joshua David Academy design tokens.
+ * "Modern interface, timeless objects": warm off-white and near-black
+ * surfaces, oversized grotesk headlines, restrained gold/rose/olive gradients.
+ * Text colors are contrast-tested (tests/unit/contrast.test.ts).
+ */
+@theme {
+  --color-cream: #f3f0e8;
+  --color-paper: #fbfaf6;
+  --color-card: #ffffff;
+  --color-ink: #141311;
+  --color-ink-soft: #2a2723;
+  --color-muted: #5e5a52;
+  --color-faint: #8a857b;
+  --color-line: #e4ded1;
+  --color-panel: #1a1815;
+  --color-panel-2: #24211d;
+  --color-on-panel: #f3f0e8;
+  --color-on-panel-muted: #b9b2a4;
+  --color-gold: #c9a35b;
+  --color-gold-deep: #8a6a2e;
+  --color-amber: #d99a3d;
+  --color-rose: #9a6a55;
+  --color-sage: #8c9472;
+  --color-olive: #5f6b45;
+  --color-danger: #a4372b;
+  --color-success: #3f6b3a;
+
+  --font-display: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-atkinson), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --radius-card: 1.75rem;
+  --radius-panel: 2.25rem;
+
+  --shadow-card: 0 1px 2px rgb(20 19 17 / 0.04), 0 8px 30px rgb(20 19 17 / 0.06);
+  --shadow-book: 0 30px 60px -20px rgb(20 19 17 / 0.45), 0 12px 24px -12px rgb(20 19 17 / 0.35);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.125rem; /* 18px body for older readers */
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+    line-height: 1.02;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-gold-deep);
+    outline-offset: 3px;
+    border-radius: 0.5rem;
+  }
+  ::selection {
+    background: rgb(201 163 91 / 0.35);
+  }
+  button, [role="button"], a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Eyebrow label: small, tracked, uppercase. */
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .card {
+    background: var(--color-card);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 100;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    padding: 0.75rem 1.25rem;
+    border-radius: 999px;
+  }
+  .skip-link:focus { top: 1rem; }
+}
+
+/* Generated course art: soft gradient sky with layered hills (5 themes). */
+.cover-gold  { --sky-a: #f6efdf; --sky-b: #e7c98d; --sky-c: #c58a3a; --hill-a: #d8a24d; --hill-b: #a8722e; --hill-c: #6b4a22; --ink-on: #1d160c; }
+.cover-rose  { --sky-a: #f3e6de; --sky-b: #d9a98f; --sky-c: #9a6a55; --hill-a: #c08770; --hill-b: #8d5a47; --hill-c: #573629; --ink-on: #1f120d; }
+.cover-sage  { --sky-a: #eef0e4; --sky-b: #c9cfae; --sky-c: #8c9472; --hill-a: #a9b38c; --hill-b: #6f7a55; --hill-c: #46503a; --ink-on: #151a10; }
+.cover-olive { --sky-a: #f1eedc; --sky-b: #d4cc95; --sky-c: #8d8a4b; --hill-a: #9fa064; --hill-b: #6a6d3c; --hill-c: #3f4325; --ink-on: #16170c; }
+.cover-dusk  { --sky-a: #ece4e6; --sky-b: #c7aeb3; --sky-c: #6f5a67; --hill-a: #8e7480; --hill-b: #5d4855; --hill-c: #332631; --ink-on: #fbfaf6; }

@@ -1,0 +1,1 @@
+-- Local development seed (supabase db reset). Demo content is added by scripts/seed-demo.ts.

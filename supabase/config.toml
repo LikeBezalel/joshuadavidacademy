@@ -1,0 +1,91 @@
+# Local development stack (supabase start). Production/staging settings are
+# applied in the Supabase dashboard — see docs/OPERATIONS.md.
+project_id = "joshuadavidacademy"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+# Local mail catcher (Mailpit) — sign-in codes land here in development.
+[local_smtp]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "500MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+enable_manual_linking = false
+
+[auth.rate_limit]
+email_sent = 30
+sign_in_sign_ups = 60
+token_verifications = 60
+token_refresh = 150
+
+[auth.email]
+enable_signup = true
+# Q9: email changes are confirmed with a code at the old AND the new address.
+double_confirm_changes = true
+enable_confirmations = false
+secure_password_change = false
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 600
+
+# Code-only templates (no links). Generated from React Email by
+# `npm run emails:export` — do not edit the HTML by hand.
+[auth.email.template.magic_link]
+subject = "Your Joshua David Academy sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Your Joshua David Academy sign-in code"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new email for Joshua David Academy"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Your Joshua David Academy confirmation code"
+content_path = "./supabase/templates/reauthentication.html"
+
+[auth.sms]
+enable_signup = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
