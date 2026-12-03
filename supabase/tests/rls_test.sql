@@ -137,6 +137,7 @@ select (public.save_lesson_progress('10000000-0000-0000-0000-000000000002', 30))
 select public._t((select last_position_seconds = 30 and max_position_seconds = 905 and completed_at is not null from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000002'), 's1: rewatching keeps max + completion, updates resume point');
 select (public.save_lesson_progress('10000000-0000-0000-0000-000000000002', 999999)).last_position_seconds;
 select public._t((select last_position_seconds = 1000 from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000002'), 's1: position clamped to duration');
+select public._t((select watched_seconds = 105 from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000002'), 's1: seeking ahead never inflates hours studied (35s cap per save)');
 select (public.set_lesson_complete('10000000-0000-0000-0000-000000000001', true)).completed_via;
 select public._t((select completed_via = 'manual' from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000001'), 's1: manual mark-complete works');
 do $$ begin insert into public.questions (lesson_id, user_id, body, is_public) values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'make me public', true);
@@ -156,7 +157,9 @@ set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-000
 select public._t((select count(*) from public.questions) = 1, 's3: sees only the PUBLIC question on a lesson they own');
 select public._t((select count(*) from public.answers) = 1, 's3: sees only the public answer');
 select public._t((select count(*) from public.reflection_responses) = 0, 's3: cannot read s1 reflections');
-select public._t((select count(*) from public.lesson_progress) = 0, 's3: cannot read s1 progress');
+select public.save_lesson_progress('10000000-0000-0000-0000-000000000002', p) from unnest(array[0, 15, 30, 45]) p;
+select public._t((select watched_seconds = 45 from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000002'), 's3: normal playback counts toward hours studied');
+select public._t((select count(*) from public.lesson_progress where user_id <> '00000000-0000-0000-0000-000000000003') = 0, 's3: cannot read s1 progress');
 select public._t((select count(*) from public.certificates) = 0, 's3: cannot read s1 certificate');
 reset role;
 

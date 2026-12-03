@@ -134,20 +134,40 @@ Same stack (Next 16.2, Supabase, Tailwind 4, Vitest, Playwright, Vercel, Resend)
   - Bookings, calendar and sitter domain code
   - Orange branding
 
-## 9. Visual direction (from your reference images)
+## 9. Visual direction (from the Dec 3 mockup)
 
-- **Feel:** a warm pastor's study, using these patterns from the references:
-  - Big confident numbers ("Lesson 4 of 12", "73%")
-  - Soft, very rounded cards with a gentle glow, re-colored from fintech blue/orange to amber and brass
-  - Pill-shaped segmented controls
-  - A dark lower panel under a light hero
-  - Editorial oversized titles (the S/M reference) on course pages
-- **Palette:** walnut, leather, parchment, brass, ink. Body text **≥ 18px**, WCAG AA or better contrast, **48px+** tap targets.
-- **Type:**
-  - A warm serif for headings
-  - **Atkinson Hyperlegible** for body text. It was designed for low-vision readers, which fits an older audience.
-- **Signature pieces** (after checkout works):
-  - The bookshelf of spines (from the stacked-albums reference)
-  - The turntable for audio mode (from the record-player reference), where the tonearm is the progress bar
-  - A wax-seal reveal for certificates
-- The references only guide layout and mood. No branding from them is used.
+This mockup replaces the earlier wood-and-leather idea. The look is **golden-hour landscapes on cream**: warm, calm and reverent.
+
+**Structure**
+- **Wordmark:** stacked "JOSHUA DAVID ACADEMY".
+- **Navigation:** Home · Library · Listen · Profile. On desktop it's a pill bar with search. On phones it's a bottom tab bar with labels under the icons, so older users aren't guessing at bare icons.
+- **Home ("Your study")**:
+  - A **Continue learning** hero: course title, "Lesson 4 of 12", a black **Resume** pill, and a progress ring (completed ÷ published lessons).
+  - Two big-number tiles: **Lessons completed** and **Hours studied** (from `lesson_progress.watched_seconds`).
+  - A **dark "Your library" panel** with tilted 3D covers.
+- **Library:** courses as **stacked, tilted 3D slabs** on phones and a row of tilted covers on desktop. Tapping one opens the course. Reduced motion, or "View all", shows a plain grid.
+- **Listen:** the turntable player. The cover art is the record label, the record spins while playing, and the tonearm follows progress. It sits on a full-bleed warm gradient taken from the course cover.
+
+**Covers:** generated painterly gradient hills with the title set on top, in five themes (`courses.cover_theme`: gold, rose, sage, olive, dusk). Every course has a matching cover on day one with no designer needed. An uploaded image overrides it.
+
+**Palette (starting values, contrast-tested in the build)**
+- Cream page `#F3F0E8`
+- Ink `#141311`
+- Dark panel `#1A1815`
+- Gold `#C9A35B`
+- Rose-brown `#9A6A55`
+- Sage `#8C9472`
+
+**Type**
+- A bold, tightly spaced grotesk for headlines, like the mockup's "Your study" (Inter Tight or similar).
+- **Atkinson Hyperlegible Next** for body text, at 18px or larger.
+
+**Changes from the mockup for the older audience**
+1. **Player controls:** shuffle and repeat don't fit teaching, so they become **−15s / play-pause / +15s**, all large. Previous and next lesson move to a smaller row. A **speed** button (1×, 1.25×, 1.5×) is added.
+2. **Keep the straight progress bar under the record**, as the mockup shows. It's the precise, accessible control. The tonearm mirrors it and can also be dragged.
+3. **Small gray text and titles over gradients** get a scrim or darker color so they meet 4.5:1 contrast. Gray body text on cream is 18px or larger.
+4. **The AirPlay button** only appears where the browser supports picking a speaker (Safari).
+5. **Buying:** the mockup only shows owned courses. The **catalog** (courses for sale) becomes a second shelf in Library ("All courses") and the main home screen for signed-out visitors and conference traffic.
+6. **The Listen tab appears once audio files exist** (Phase 2, around Dec 18–20). Before that, the bar shows only Home, Library and Profile.
+
+The signature motion (3D slabs, spinning record) is added after checkout works. If it isn't smooth by Dec 20, the plain versions ship.

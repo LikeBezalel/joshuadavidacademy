@@ -102,6 +102,9 @@ create table public.courses (
   -- but people who already own it keep lifetime access.
   status                 public.course_status not null default 'draft',
   is_featured            boolean not null default false,  -- shown on /conference
+  -- Generated cover art (painterly gradient landscape + typeset title) so every
+  -- course has a consistent cover on day one. An uploaded cover_image_path overrides it.
+  cover_theme            text not null default 'gold' check (cover_theme in ('gold', 'rose', 'sage', 'olive', 'dusk')),
   sort_order             integer not null default 0,
   published_at           timestamptz,
   search_tsv             tsvector generated always as (
@@ -323,6 +326,10 @@ create table public.lesson_progress (
   max_position_seconds  integer not null default 0 check (max_position_seconds >= 0),
   completed_at          timestamptz,
   completed_via         text check (completed_via in ('watched', 'manual')),
+  -- Approximate time spent, for "Hours studied". Each save adds the forward
+  -- distance since the last save, capped at 35s (saves come every ~15s), so
+  -- seeking ahead never counts as studying.
+  watched_seconds       integer not null default 0 check (watched_seconds >= 0),
   updated_at            timestamptz not null default now(),
   primary key (user_id, lesson_id)
 );
@@ -670,11 +677,13 @@ begin
     v_pos := least(v_pos, v_duration);
   end if;
 
-  insert into public.lesson_progress as lp (user_id, lesson_id, last_position_seconds, max_position_seconds)
-  values (v_user, p_lesson, v_pos, v_pos)
+  insert into public.lesson_progress as lp (user_id, lesson_id, last_position_seconds, max_position_seconds, watched_seconds)
+  values (v_user, p_lesson, v_pos, v_pos, least(v_pos, 35))
   on conflict (user_id, lesson_id) do update
     set last_position_seconds = excluded.last_position_seconds,
         max_position_seconds  = greatest(lp.max_position_seconds, excluded.max_position_seconds),
+        watched_seconds       = lp.watched_seconds
+                                + least(greatest(excluded.last_position_seconds - lp.last_position_seconds, 0), 35),
         updated_at            = now()
   returning * into v_row;
 
