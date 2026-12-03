@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CourseCard } from "@/components/course/course-card";
 import { PromoCode } from "@/components/public/promo-code";
+import { InstallApp } from "@/components/pwa/install-app";
 import { buttonClass } from "@/components/ui/button";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { getSessionUser } from "@/lib/auth";
@@ -36,6 +37,7 @@ export default async function ConferencePage() {
           {freePath && <Link href="/courses" className={buttonClass("secondary", "lg")}>All courses</Link>}
         </div>
         {freePath && !user && <p className="mt-4 text-muted">Free with your email. No password needed.</p>}
+        <div className="mx-auto mt-8 max-w-xl"><InstallApp variant="notice" /></div>
       </section>
 
       {conferencePromoCode && (

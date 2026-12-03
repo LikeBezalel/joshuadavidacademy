@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Inter_Tight } from "next/font/google";
+import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { publicEnv } from "@/lib/env";
 import "./globals.css";
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f3f0e8" }, { media: "(prefers-color-scheme: dark)", color: "#141311" }],
+  themeColor: "#f3f0e8", // the app is light-only
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <a href="#main" className="skip-link">Skip to content</a>
         {children}
+        <RegisterServiceWorker />
       </body>
     </html>
   );

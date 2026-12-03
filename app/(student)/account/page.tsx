@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InstallApp } from "@/components/pwa/install-app";
 import { EmailChange, EmailPreferences, NameForm } from "@/components/account/account-forms";
 import { buttonClass } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
@@ -37,6 +38,7 @@ export default async function Account() {
       <h1 className="mt-2 text-[clamp(2.2rem,6vw,3.4rem)] leading-[1.05] font-extrabold">Your account</h1>
 
       <div className="mt-10 grid gap-6">
+        <InstallApp />
         <Section id="acct-profile" title="Profile">
           <div className="grid gap-8">
             <NameForm initial={profile?.full_name ?? ""} />
