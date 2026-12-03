@@ -1,6 +1,6 @@
 # Joshua David Academy: revised specification
 
-> **Status:** final scope for review (Dec 3, 2026). This revises the original spec ([`SPEC_ORIGINAL.md`](SPEC_ORIGINAL.md)) to match the owner's final scope decisions. Where they conflict, this document wins. The decisions themselves, and the reasons, are in [`PLAN.md`](PLAN.md) §2.
+> **Status:** **approved for implementation (Dec 3, 2026)**, including the accepted review corrections and the final decisions Q1–Q9 (PLAN §2.1). This revises the original spec ([`SPEC_ORIGINAL.md`](SPEC_ORIGINAL.md)) to match the owner's final scope decisions. Where they conflict, this document wins. The decisions themselves, and the reasons, are in [`PLAN.md`](PLAN.md) §2.
 
 Joshua David Academy (joshuadavidacademy.com) is an online learning academy for a pastor and evangelist's ministry. He has years of Bible teaching recorded as courses. People create an account, buy the courses they want, and study them at their own pace by watching or listening. The ministry's administrators create and publish courses, upload lesson material, answer students' questions and run the academy.
 
@@ -123,8 +123,10 @@ These may be considered later if there is a genuine need. Nothing is built now j
   - Progress saved every ~15 s and on pause/exit, and resume where you left off
   - Mark complete, lesson list with checkmarks, previous/next
   - Study guides (signed downloads), private reflections, quiz (when enabled), and Q&A
-- **Audio-only listening**:
+- **Audio-only listening** (when the lesson has a dedicated audio file):
   - Native `<audio>` with the Media Session API: background, lock-screen and car controls where supported.
+  - When there is no audio file, the lesson clearly shows **"Audio-only version not available."** It can still be watched, and the video player is unaffected.
+  - Switching between video and audio keeps the student's place.
   - Speed control and ±15 s. Position is shared with video: one progress record per lesson.
   - The **turntable** player.
 - **Captions and transcripts:** captions in the player, and a readable transcript on the lesson page.
@@ -132,7 +134,7 @@ These may be considered later if there is a genuine need. Nothing is built now j
 - **Ministry Q&A:**
   - Ask on a lesson you can view, rate-limited.
   - Private between the student and the team by default.
-  - Admins can publish a Q&A to everyone with access. Public Q&A never shows the asker's name.
+  - Admins can publish a Q&A to everyone with access. Public Q&A never shows the asker's name or ID. Students see "your question" through an `is_mine` flag.
 - **Quizzes:** optional multiple-choice checks per lesson, graded on the server. They never gate completion.
 - **Progress and completion:**
   - A lesson is complete at 90% watched or listened, or when marked done.
@@ -151,7 +153,7 @@ These may be considered later if there is a genuine need. Nothing is built now j
   - Create, edit and reorder lessons, and unpublish them.
   - Delete a lesson only if no student has history on it.
   - Video upload with a progress bar, resume and processing status.
-  - Audio: upload, or generate from the video.
+  - Audio: an optional, separately uploaded file (exported from Premiere Pro). It can be added, replaced or removed at any time, including after publishing. There is no automatic extraction from video. Missing audio never blocks publishing or watching.
   - Transcripts: auto from captions, with an editor.
   - Study guides (PDF), reflection prompts, quiz builder.
 - **Students:** search, view their enrollments and progress (never their reflections), grant complimentary or scholarship access, revoke access.

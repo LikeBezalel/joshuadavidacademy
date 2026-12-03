@@ -1627,6 +1627,32 @@ $$;
 
 
 -- =============================================================================
+-- Q&A read for students: own questions + public ones on lessons they can view,
+-- with is_mine instead of the asker's id, and answers labelled (no author id).
+-- p_lesson null -> only the student's own questions, all lessons (profile page).
+-- =============================================================================
+create function public.lesson_questions(p_lesson uuid)
+returns table (
+  id uuid, lesson_id uuid, body text, is_public boolean, status public.question_status,
+  created_at timestamptz, answered_at timestamptz, is_mine boolean, answers jsonb
+)
+language sql stable security definer set search_path = '' as $$
+  select q.id, q.lesson_id, q.body, q.is_public, q.status, q.created_at, q.answered_at,
+         q.user_id is not distinct from (select auth.uid()) and (select auth.uid()) is not null,
+         coalesce((select jsonb_agg(jsonb_build_object(
+                    'id', a.id, 'author_label', a.author_label, 'body', a.body, 'created_at', a.created_at)
+                    order by a.created_at)
+                   from public.answers a where a.question_id = q.id), '[]'::jsonb)
+    from public.questions q
+   where (select auth.uid()) is not null
+     and (p_lesson is null or q.lesson_id = p_lesson)
+     and (q.user_id = (select auth.uid())
+          or (p_lesson is not null and q.is_public and private.can_view_lesson((select auth.uid()), q.lesson_id)))
+   order by q.created_at desc
+   limit 200;
+$$;
+
+-- =============================================================================
 -- Privileges. Supabase no longer grants anon/authenticated/service_role access
 -- to new tables and functions automatically, and RLS only filters rows the
 -- role can already reach. So every privilege is granted here, explicitly and
@@ -1650,8 +1676,13 @@ grant select on
   public.profiles, public.lesson_media, public.lesson_transcripts, public.lesson_resources,
   public.reflection_questions, public.reflection_responses, public.quizzes, public.quiz_attempts,
   public.orders, public.enrollments, public.lesson_progress, public.certificates,
-  public.questions, public.answers, public.audit_log, public.announcements
+  public.audit_log, public.announcements
 to authenticated;
+-- Q&A: other students never see who asked (user_id) or which admin answered
+-- (author_id). lesson_questions() returns is_mine instead. Admin screens read
+-- these through the server.
+grant select (id, lesson_id, body, is_public, status, answered_at, created_at) on public.questions to authenticated;
+grant select (id, question_id, author_label, body, created_at, updated_at) on public.answers to authenticated;
 -- Never the answer key (is_correct) or explanations: those come only from submit_quiz_attempt.
 grant select (id, quiz_id, prompt, position) on public.quiz_questions to authenticated;
 grant select (id, question_id, body, position) on public.quiz_options  to authenticated;
@@ -1675,6 +1706,9 @@ grant execute on function
   public.submit_quiz_attempt(uuid, jsonb),
   public.issue_my_certificate(uuid)
 to authenticated;
+
+-- Q&A for one lesson (or, with p_lesson null, the student's own questions).
+grant execute on function public.lesson_questions(uuid) to authenticated;
 
 -- Public RPCs.
 grant execute on function public.search_catalog(text, integer), public.verify_certificate(text) to anon, authenticated;

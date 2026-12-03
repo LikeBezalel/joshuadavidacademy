@@ -546,7 +546,7 @@ select public._t((select string_agg(p.proname, ',' order by p.proname) from pg_p
 select public._t((select string_agg(p.proname, ',' order by p.proname) from pg_proc p
                    where p.pronamespace = 'public'::regnamespace and p.proname not like '\_%'
                      and has_function_privilege('authenticated', p.oid, 'execute'))
-                 = 'has_course_access,issue_my_certificate,save_lesson_progress,search_catalog,set_lesson_complete,submit_quiz_attempt,verify_certificate',
+                 = 'has_course_access,issue_my_certificate,lesson_questions,save_lesson_progress,search_catalog,set_lesson_complete,submit_quiz_attempt,verify_certificate',
                  '[DB-01] authenticated can execute only the student RPCs');
 select public._t((select count(*) from pg_proc p where p.pronamespace = 'private'::regnamespace
                      and has_function_privilege('authenticated', p.oid, 'execute')) = 4,
@@ -719,4 +719,29 @@ select public._t((select status = 'suppressed' and last_error = 'address_bounced
                  '[EMAIL-02] reminders/announcements skip an address that bounced');
 select public._t((select status = 'sending' from public.email_outbox where id = '60000000-0000-0000-0000-000000000005'),
                  '[EMAIL-02] transactional email (receipt, refund) is still attempted');
+reset role;
+
+-- [SEC-03] Q&A without student identifiers -------------------------------------
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003"}';
+select public._t(public._denied('select user_id from public.questions'), '[SEC-03] students cannot read questions.user_id');
+select public._t(public._denied('select author_id from public.answers'), '[SEC-03] students cannot read answers.author_id');
+select public._t((select count(*) from public.lesson_questions('10000000-0000-0000-0000-000000000002')) = 1
+             and (select not is_mine and is_public from public.lesson_questions('10000000-0000-0000-0000-000000000002')),
+                 '[SEC-03] another student sees the public question, marked not mine');
+select public._t((select jsonb_array_length(answers) = 1 and not (answers -> 0 ? 'author_id')
+                    from public.lesson_questions('10000000-0000-0000-0000-000000000002')),
+                 '[SEC-03] answers come with a label, no author id');
+reset role;
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001"}';
+select public._t((select count(*) filter (where is_mine) = count(*) and count(*) >= 5 from public.lesson_questions(null)),
+                 '[SEC-03] lesson_questions(null) returns only my own questions, all marked mine');
+select public._t((select count(*) filter (where not is_mine) from public.lesson_questions('10000000-0000-0000-0000-000000000002')) = 0,
+                 '[SEC-03] my own private and public questions are marked mine');
+reset role;
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000005"}';
+select public._t((select count(*) from public.lesson_questions('10000000-0000-0000-0000-000000000002')) = 0,
+                 '[SEC-03] no public questions for a lesson the student cannot view');
+reset role;
+set role anon; set request.jwt.claims = '';
+select public._t(public._denied('select * from public.lesson_questions(null)'), '[SEC-03] anon cannot call lesson_questions');
 reset role;
