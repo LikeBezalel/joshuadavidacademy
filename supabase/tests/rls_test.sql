@@ -806,3 +806,42 @@ update public.profiles set reminder_emails = true where id = :s1;
 set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa"}';
 select public._t(public._denied('select public.queue_study_reminders()'), '[REMINDERS] not callable from the browser');
 reset role;
+
+-- [QUIZ-ADMIN] quiz builder saves atomically and validates -------------------------
+select public.save_quiz(:admin, :L3, '{"title":"Check","pass_percent":60,"published":true,"questions":[
+  {"prompt":"Q one","explanation":"Because.","options":[{"body":"A","is_correct":true},{"body":"B","is_correct":false}]},
+  {"prompt":"Q two","options":[{"body":"C","is_correct":false},{"body":"D","is_correct":true},{"body":"E","is_correct":false}]}]}'::jsonb) as quiz_l3 \gset
+select public._t((select count(*) from public.quiz_questions where quiz_id = :'quiz_l3') = 2
+                 and (select count(*) from public.quiz_options o join public.quiz_questions q on q.id = o.question_id where q.quiz_id = :'quiz_l3') = 5
+                 and (select pass_percent = 60 and published from public.quizzes where id = :'quiz_l3'),
+                 '[QUIZ-ADMIN] a new quiz is saved with its questions and answers');
+select q.id as q1, (select o.id from public.quiz_options o where o.question_id = q.id and o.is_correct) as o1
+  from public.quiz_questions q where q.quiz_id = :'quiz_l3' and q.position = 1 \gset
+select public.save_quiz(:admin, :L3, jsonb_build_object('published', true, 'questions', jsonb_build_array(
+  jsonb_build_object('id', :'q1', 'prompt', 'Q one, reworded', 'options', jsonb_build_array(
+    jsonb_build_object('id', :'o1', 'body', 'A', 'is_correct', true), jsonb_build_object('body', 'F', 'is_correct', false))))));
+select public._t((select count(*) from public.quiz_questions where quiz_id = :'quiz_l3') = 1
+                 and exists (select 1 from public.quiz_questions where id = :'q1' and prompt = 'Q one, reworded')
+                 and exists (select 1 from public.quiz_options where id = :'o1' and is_correct),
+                 '[QUIZ-ADMIN] re-saving keeps existing ids and removes what was left out');
+do $$ begin
+  perform public.save_quiz('00000000-0000-0000-0000-0000000000aa', '10000000-0000-0000-0000-000000000003', '{"published":true,"questions":[
+    {"prompt":"Q","options":[{"body":"A","is_correct":true},{"body":"B","is_correct":true}]}]}'::jsonb);
+  perform public._t(false, '[QUIZ-ADMIN] a question needs exactly one correct answer');
+exception when invalid_parameter_value then perform public._t(sqlerrm = 'quiz_question_correct', '[QUIZ-ADMIN] a question needs exactly one correct answer'); end $$;
+select public._t((select count(*) from public.quiz_questions where quiz_id = :'quiz_l3') = 1, '[QUIZ-ADMIN] a refused save changes nothing');
+do $$ begin
+  perform public.save_quiz('00000000-0000-0000-0000-0000000000aa', '10000000-0000-0000-0000-000000000003', '{"published":true,"questions":[]}'::jsonb);
+  perform public._t(false, '[QUIZ-ADMIN] an empty quiz cannot be published');
+exception when invalid_parameter_value then perform public._t(sqlerrm = 'quiz_empty', '[QUIZ-ADMIN] an empty quiz cannot be published'); end $$;
+do $$ begin
+  perform public.delete_quiz('00000000-0000-0000-0000-0000000000aa', '10000000-0000-0000-0000-000000000002');
+  perform public._t(false, '[QUIZ-ADMIN] a quiz students have taken cannot be deleted');
+exception when raise_exception then perform public._t(sqlerrm = 'quiz_has_attempts', '[QUIZ-ADMIN] a quiz students have taken cannot be deleted'); end $$;
+select public.delete_quiz(:admin, :L3);
+select public._t(not exists (select 1 from public.quizzes where lesson_id = :L3)
+                 and exists (select 1 from public.audit_log where target_id = :'quiz_l3' and action = 'quiz.delete'),
+                 '[QUIZ-ADMIN] an untaken quiz can be deleted (audited)');
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa"}';
+select public._t(public._denied('select public.save_quiz(''00000000-0000-0000-0000-0000000000aa'', gen_random_uuid(), ''{}'')'), '[QUIZ-ADMIN] not callable from the browser');
+reset role;

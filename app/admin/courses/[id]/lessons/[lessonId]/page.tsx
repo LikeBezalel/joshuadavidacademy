@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AudioPanel, DangerZone, LessonDetails, PromptsPanel, ResourcesPanel, TranscriptPanel, VideoPanel, type EditorLessonFull } from "@/components/admin/lesson-editor";
+import { QuizPanel, type EditorQuiz } from "@/components/admin/quiz-editor";
 import { AdminHeader, StatusPill } from "@/components/admin/ui";
 import { bunnyConfigured } from "@/lib/bunny";
 import { adminClient } from "@/lib/supabase/admin";
@@ -17,7 +18,7 @@ export default async function AdminLesson({ params }: { params: Promise<{ id: st
   const { data: l } = await db.from("lessons").select("*, courses(title)").eq("id", lessonId).eq("course_id", id).maybeSingle();
   if (!l) notFound();
 
-  const [{ data: m }, { data: res }, { data: prompts }, { data: t }, { count: progress }, { count: questions }, { data: siblings }] = await Promise.all([
+  const [{ data: m }, { data: res }, { data: prompts }, { data: t }, { count: progress }, { count: questions }, { data: siblings }, { data: qz }, { data: qOn }] = await Promise.all([
     db.from("lesson_media").select("*").eq("lesson_id", lessonId).maybeSingle(),
     db.from("lesson_resources").select("id, title, kind, size_bytes").eq("lesson_id", lessonId).order("position"),
     db.from("reflection_questions").select("id, prompt").eq("lesson_id", lessonId).order("position"),
@@ -25,7 +26,22 @@ export default async function AdminLesson({ params }: { params: Promise<{ id: st
     db.from("lesson_progress").select("lesson_id", { count: "exact", head: true }).eq("lesson_id", lessonId),
     db.from("questions").select("id", { count: "exact", head: true }).eq("lesson_id", lessonId),
     db.from("lessons").select("id, title").eq("course_id", id).order("position"),
+    db.from("quizzes").select("id, title, pass_percent, published, quiz_questions(id, prompt, explanation, position, quiz_options(id, body, is_correct, position))").eq("lesson_id", lessonId).maybeSingle(),
+    db.from("app_settings").select("value").eq("key", "quizzes_enabled").maybeSingle(),
   ]);
+  const [{ count: attempts }, { count: passed }] = qz
+    ? await Promise.all([
+        db.from("quiz_attempts").select("id", { count: "exact", head: true }).eq("quiz_id", qz.id),
+        db.from("quiz_attempts").select("id", { count: "exact", head: true }).eq("quiz_id", qz.id).eq("passed", true),
+      ])
+    : [{ count: 0 }, { count: 0 }];
+  const byPos = <T extends { position: number }>(a: T[]) => [...a].sort((x, y) => x.position - y.position);
+  const quiz: EditorQuiz | null = qz && {
+    title: qz.title,
+    passPercent: qz.pass_percent,
+    published: qz.published,
+    questions: byPos(qz.quiz_questions).map((q) => ({ id: q.id, prompt: q.prompt, explanation: q.explanation ?? "", options: byPos(q.quiz_options).map((o) => ({ id: o.id, body: o.body, isCorrect: o.is_correct })) })),
+  };
   // Admin preview of the audio (short-lived).
   const audioUrl = m?.audio_path ? (await db.storage.from("lesson-audio").createSignedUrl(m.audio_path, 60 * 60)).data?.signedUrl ?? null : null;
 
@@ -71,6 +87,7 @@ export default async function AdminLesson({ params }: { params: Promise<{ id: st
           <LessonDetails lesson={lesson} />
           <ResourcesPanel lesson={lesson} />
           <PromptsPanel lesson={lesson} />
+          <QuizPanel lessonId={lesson.id} quiz={quiz} attempts={{ count: attempts ?? 0, passed: passed ?? 0 }} enabled={qOn?.value === true} />
           <DangerZone lesson={lesson} />
         </div>
       </div>

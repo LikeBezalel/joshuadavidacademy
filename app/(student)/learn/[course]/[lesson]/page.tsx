@@ -6,11 +6,12 @@ import { LessonList } from "@/components/learn/lesson-list";
 import { CompleteToggle } from "@/components/lesson/complete-toggle";
 import { LessonVideo } from "@/components/lesson/lesson-video";
 import { Questions, type QA } from "@/components/lesson/questions";
+import { Quiz } from "@/components/lesson/quiz";
 import { Reflection } from "@/components/lesson/reflection";
 import { buttonClass } from "@/components/ui/button";
 import { ArrowRightIcon, DownloadIcon, HeadphonesIcon } from "@/components/ui/icons";
 import { requireUser } from "@/lib/auth";
-import { canViewLesson, getLessonExtras, getLessonMedia, getStudentCourse } from "@/lib/data/learn";
+import { canViewLesson, getLessonExtras, getLessonMedia, getLessonQuiz, getStudentCourse } from "@/lib/data/learn";
 import { clock } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,10 +32,11 @@ export default async function LessonPage({ params }: Params) {
   if (!(await canViewLesson(user.id, lesson.id))) redirect(`/courses/${course.slug}`);
 
   const supabase = await createClient();
-  const [media, extras, { data: qa }] = await Promise.all([
+  const [media, extras, { data: qa }, quiz] = await Promise.all([
     getLessonMedia(lesson.id, { startAt: lesson.completed ? 0 : lesson.positionSeconds, durationSeconds: lesson.durationSeconds }),
     getLessonExtras(lesson.id, user.id),
     supabase.rpc("lesson_questions", { p_lesson: lesson.id }),
+    getLessonQuiz(lesson.id, user.id),
   ]);
   const questions: QA[] = (qa ?? []).map((q) => ({
     id: q.id,
@@ -119,6 +121,14 @@ export default async function LessonPage({ params }: Params) {
               <div className="mt-5 space-y-4">
                 {extras.reflections.map((r, i) => <Reflection key={r.id} id={r.id} prompt={r.prompt} initial={r.response} index={i + 1} />)}
               </div>
+            </section>
+          )}
+
+          {quiz && (
+            <section aria-labelledby="quiz-h" className="mt-14 px-2 sm:px-0">
+              <h2 id="quiz-h" className="text-[clamp(1.8rem,3.5vw,2.6rem)] font-extrabold">{quiz.title}</h2>
+              <p className="mt-2 mb-5 text-muted">Optional. A few questions to help the lesson settle; it doesn&rsquo;t affect your progress.</p>
+              <Quiz quiz={quiz} />
             </section>
           )}
 

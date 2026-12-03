@@ -157,6 +157,41 @@ export async function getLessonExtras(lessonId: string, userId: string): Promise
   };
 }
 
+export type StudentQuiz = {
+  id: string;
+  title: string;
+  passPercent: number;
+  questions: { id: string; prompt: string; options: { id: string; body: string }[] }[];
+  last: { scorePercent: number; passed: boolean; at: string } | null;
+  best: number | null;
+};
+
+/**
+ * The lesson's quiz, if quizzes are on, it's published and the student can view
+ * the lesson (all enforced by RLS). Only granted columns are selected: never
+ * the answer key or explanations.
+ */
+export async function getLessonQuiz(lessonId: string, userId: string): Promise<StudentQuiz | null> {
+  const supabase = await createClient();
+  const { data: q } = await supabase
+    .from("quizzes")
+    .select("id, title, pass_percent, quiz_questions(id, prompt, position, quiz_options(id, body, position))")
+    .eq("lesson_id", lessonId)
+    .maybeSingle();
+  if (!q || !q.quiz_questions.length) return null;
+  const { data: attempts } = await supabase.from("quiz_attempts").select("score_percent, passed, submitted_at").eq("quiz_id", q.id).eq("user_id", userId).order("submitted_at", { ascending: false }).limit(50);
+  const byPos = <T extends { position: number }>(a: T[]) => [...a].sort((x, y) => x.position - y.position);
+  const last = attempts?.[0];
+  return {
+    id: q.id,
+    title: q.title,
+    passPercent: q.pass_percent,
+    questions: byPos(q.quiz_questions).map((x) => ({ id: x.id, prompt: x.prompt, options: byPos(x.quiz_options).map((o) => ({ id: o.id, body: o.body })) })),
+    last: last ? { scorePercent: last.score_percent, passed: last.passed, at: last.submitted_at } : null,
+    best: attempts?.length ? Math.max(...attempts.map((a) => a.score_percent)) : null,
+  };
+}
+
 export type ListenLesson = {
   lessonId: string;
   number: number;

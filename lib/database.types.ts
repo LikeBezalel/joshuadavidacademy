@@ -1222,6 +1222,10 @@ export type Database = {
         Args: { p_actor: string; p_certificate: string; p_name: string }
         Returns: undefined
       }
+      delete_quiz: {
+        Args: { p_actor: string; p_lesson: string }
+        Returns: undefined
+      }
       fail_email_job: {
         Args: { p_error: string; p_id: string; p_retryable: boolean }
         Returns: undefined
@@ -1345,6 +1349,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_quiz: {
+        Args: { p_actor: string; p_lesson: string; p_quiz: Json }
+        Returns: string
       }
       search_catalog: {
         Args: { p_limit?: number; p_query: string }

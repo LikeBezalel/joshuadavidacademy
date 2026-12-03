@@ -68,3 +68,44 @@ export async function askQuestion(input: { lessonId: string; body: string }): Pr
     throw e;
   }
 }
+
+const QuizAnswers = z.object({ quizId: z.uuid(), answers: z.record(z.uuid(), z.uuid()) });
+
+export type QuizResult = {
+  scorePercent: number;
+  passed: boolean;
+  results: { questionId: string; chosenOptionId: string | null; correct: boolean; correctOptionId: string | null; explanation: string | null }[];
+};
+
+/**
+ * Submit a quiz. Graded in the database (submit_quiz_attempt): the answer key
+ * and explanations only come back after a complete attempt, and attempts are
+ * rate-limited (5 a minute).
+ */
+export async function submitQuiz(input: { quizId: string; answers: Record<string, string> }): Promise<{ ok: true; result: QuizResult } | { ok: false; error: string }> {
+  const parsed = QuizAnswers.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Please answer every question." };
+  try {
+    await requireUserForAction();
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("submit_quiz_attempt", { p_quiz: parsed.data.quizId, p_answers: parsed.data.answers });
+    if (error) {
+      if (error.message.includes("quiz_rate_limited")) return { ok: false, error: "That's a lot of tries in a short time. Please wait a minute, then try again." };
+      if (error.message.includes("incomplete_attempt")) return { ok: false, error: "Please answer every question." };
+      if (error.code === "42501") return { ok: false, error: "This quiz isn't available right now." };
+      return { ok: false, error: "We couldn't check your answers. Please try again." };
+    }
+    const d = data as { score_percent: number; passed: boolean; results: { question_id: string; chosen_option_id: string | null; correct: boolean; correct_option_id: string | null; explanation: string | null }[] };
+    return {
+      ok: true,
+      result: {
+        scorePercent: d.score_percent,
+        passed: d.passed,
+        results: d.results.map((r) => ({ questionId: r.question_id, chosenOptionId: r.chosen_option_id, correct: r.correct, correctOptionId: r.correct_option_id, explanation: r.explanation })),
+      },
+    };
+  } catch (e) {
+    if (e instanceof AuthError) return { ok: false, error: "Your session ended. Please sign in again." };
+    throw e;
+  }
+}
