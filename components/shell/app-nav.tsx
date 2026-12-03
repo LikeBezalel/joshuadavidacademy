@@ -35,7 +35,7 @@ export function AppNav({ isAdmin }: { isAdmin: boolean }) {
             )}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Link href="/search" aria-label="Search" className="grid size-12 place-items-center rounded-full hover:bg-black/5"><SearchIcon /></Link>
+            <Link href="/search" aria-label="Search" aria-current={isActive(pathname, "/search") ? "page" : undefined} className={`grid size-12 place-items-center rounded-full ${isActive(pathname, "/search") ? "bg-ink text-paper" : "hover:bg-black/5"}`}><SearchIcon /></Link>
             <Link href="/account" aria-label="Your account" aria-current={isActive(pathname, "/account") ? "page" : undefined}
               className="hidden size-12 place-items-center rounded-full bg-card shadow-[var(--shadow-card)] md:grid"><UserIcon /></Link>
           </div>
