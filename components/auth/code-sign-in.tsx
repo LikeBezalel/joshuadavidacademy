@@ -32,7 +32,7 @@ function writePending(email: string | null) {
  * Survives a reload on the code screen (in-app browsers reload when the user
  * switches to their mail app): the pending email is kept in sessionStorage.
  */
-export function CodeSignIn({ next }: { next: string }) {
+export function CodeSignIn({ next, source }: { next: string; source?: "conference" }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -93,7 +93,8 @@ export function CodeSignIn({ next }: { next: string }) {
     try {
       const { error: err } = await getBrowserClient().auth.signInWithOtp({
         email: email.trim().toLowerCase(),
-        options: { shouldCreateUser: true },
+        // `data` is stored as user metadata on sign-up only; the profile trigger copies signup_source.
+        options: { shouldCreateUser: true, ...(source ? { data: { signup_source: source } } : {}) },
       });
       if (err) {
         setError(mapAuthError(err, "send"));
