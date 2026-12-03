@@ -13,6 +13,14 @@ export function stripeConfigured(): boolean {
   return !!process.env.STRIPE_SECRET_KEY;
 }
 
+/**
+ * Selling needs the webhook secret too: webhooks are what grant access, so a
+ * secret key alone must not open checkout (payments would never fulfil).
+ */
+export function canSell(): boolean {
+  return stripeConfigured() && !!process.env.STRIPE_WEBHOOK_SECRET;
+}
+
 export function stripe(): Stripe {
   client ??= new Stripe(required("STRIPE_SECRET_KEY"), {
     maxNetworkRetries: 2,

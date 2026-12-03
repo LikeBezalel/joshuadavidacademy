@@ -6,7 +6,7 @@ import { getSessionUser } from "@/lib/auth";
 import { formatPrice } from "@/lib/data/catalog";
 import { getSalesCourse } from "@/lib/data/course-page";
 import { clock } from "@/lib/format";
-import { stripeConfigured } from "@/lib/stripe";
+import { canSell } from "@/lib/stripe";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ checkout?: string; buy?: string }> };
@@ -41,7 +41,7 @@ export default async function CoursePage({ params, searchParams }: Props) {
     owned = data === true;
   }
   const notice = sp.checkout ? NOTICES[sp.checkout] : sp.buy && user && !owned ? { tone: "info" as const, text: "You're signed in. Choose Enroll to continue to secure checkout." } : undefined;
-  const canBuy = stripeConfigured() && !owned;
+  const canBuy = canSell() && !owned;
 
   return (
     <div className="mx-auto max-w-7xl px-6 pt-12 pb-24 sm:px-10">

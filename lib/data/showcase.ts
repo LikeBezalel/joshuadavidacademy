@@ -1,7 +1,7 @@
 import "server-only";
 import { getSessionUser } from "@/lib/auth";
 import { getCatalog, type CatalogCourse } from "@/lib/data/catalog";
-import { stripeConfigured } from "@/lib/stripe";
+import { canSell } from "@/lib/stripe";
 import { createClient } from "@/lib/supabase/server";
 
 export type Access = "none" | "active" | "paused";
@@ -29,5 +29,5 @@ export async function getShowcase(): Promise<Showcase> {
       access[c.id] = checks[i]?.data === true ? "active" : paused.has(c.id) ? "paused" : "none";
     });
   }
-  return { courses, access, signedIn: !!user, canBuy: stripeConfigured() };
+  return { courses, access, signedIn: !!user, canBuy: canSell() };
 }

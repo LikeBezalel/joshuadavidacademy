@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { startCheckout } from "@/lib/payments/checkout";
 import { sameOrigin } from "@/lib/same-origin";
-import { stripeConfigured } from "@/lib/stripe";
+import { canSell } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { reportError } from "@/lib/observability";
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
   if (!userId) return NextResponse.redirect(new URL(`/sign-in?next=${encodeURIComponent(`/courses/${course.slug}?buy=1`)}`, req.url), 303);
-  if (!stripeConfigured()) return back("unavailable");
+  if (!canSell()) return back("unavailable");
 
   const { data: profile } = await db.from("profiles").select("id, email").eq("id", userId).single();
   if (!profile) return back("error");

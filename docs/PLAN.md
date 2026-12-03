@@ -180,6 +180,8 @@ The UI is adapted from the b2b-babysitting app's tested code sign-in: resend coo
 - On publish or price change, the server ensures a Stripe Product and Price exist for this Stripe account and mode (`stripe_catalog` keyed by course, account and livemode), using idempotency keys.
 - A price change creates a new Price, sets it as `default_price` and archives the old one.
 
+**Selling is on only when both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set** (`canSell()`): webhooks grant access, so a key alone (for example one added by a Vercel integration) keeps Enroll hidden and checkout refused. Admin catalog sync and reconciliation need only the key.
+
 **Checkout** (`POST /api/checkout`): `requireUser`, course `published`, no active or suspended enrollment, then `stripe.checkout.sessions.create` with:
 - `mode: 'payment'`, `line_items: [{ price, quantity: 1 }]`
 - `client_reference_id: userId`, `metadata: { user_id, course_id }`
