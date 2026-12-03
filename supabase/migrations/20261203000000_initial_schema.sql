@@ -405,6 +405,22 @@ create unique index enrollments_one_active_idx on public.enrollments (user_id, c
 create unique index enrollments_order_idx on public.enrollments (order_id) where order_id is not null;
 create index enrollments_course_idx on public.enrollments (course_id);
 
+-- A course with students can't go back to draft: drafts are hidden from
+-- students, so "Unpublish to edit" would cut paying students off. Edit in
+-- place, or archive it (students keep lifetime access).
+create function private.protect_enrolled_course() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.status <> 'draft' and new.status = 'draft'
+     and exists (select 1 from public.enrollments where course_id = new.id and revoked_at is null) then
+    raise exception 'course_has_students'
+      using errcode = 'P0001', hint = 'Archive the course instead; students keep access.';
+  end if;
+  return new;
+end $$;
+create trigger courses_protect_enrolled before update of status on public.courses
+  for each row execute function private.protect_enrolled_course();
+
 create table public.lesson_progress (
   user_id               uuid not null references public.profiles (id) on delete cascade,
   -- restrict: a lesson with student history can't be deleted (unpublish it)
@@ -424,7 +440,8 @@ create index lesson_progress_lesson_idx on public.lesson_progress (lesson_id);
 create table public.quiz_attempts (
   id            uuid primary key default gen_random_uuid(),
   user_id       uuid not null references public.profiles (id) on delete cascade,
-  quiz_id       uuid not null references public.quizzes (id) on delete cascade,
+  -- restrict: a quiz (or its lesson) with student attempts can't be deleted; unpublish it
+  quiz_id       uuid not null references public.quizzes (id) on delete restrict,
   answers       jsonb not null,   -- {question_id: option_id}
   score_percent integer not null check (score_percent between 0 and 100),
   passed        boolean not null,
@@ -484,8 +501,8 @@ create trigger answers_updated_at before update on public.answers
 -- Sending happens later, so a failed email never blocks fulfillment.
 -- dedupe_key makes enqueueing idempotent; the row id is the provider
 -- Idempotency-Key, so a retried send is not delivered twice.
--- (Sign-in codes are NOT queued: they are sent synchronously by the Supabase
--- Send Email Hook.)
+-- (Sign-in codes are NOT queued: Supabase Auth sends them itself through
+-- Resend custom SMTP, using a code-only template exported from React Email.)
 -- ---------------------------------------------------------------------------
 create table public.email_outbox (
   id                  uuid primary key default gen_random_uuid(),
@@ -587,36 +604,23 @@ language sql stable security definer set search_path = '' as $$
   );
 $$;
 
-revoke all on all functions in schema private from public;
-grant execute on function
-  private.is_admin(uuid),
-  private.has_course_access(uuid, uuid),
-  private.can_view_lesson(uuid, uuid),
-  private.setting_enabled(text)
-to anon, authenticated, service_role;
 
 -- Public RPC wrappers (the `private` schema is not exposed by the Data API).
 create function public.has_course_access(p_course uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select private.has_course_access(auth.uid(), p_course);
 $$;
-revoke all on function public.has_course_access(uuid) from public, anon;
-grant execute on function public.has_course_access(uuid) to authenticated;
 
 -- Server-side hasAccess(userId, courseId): secret key only.
 create function public.user_has_course_access(p_user uuid, p_course uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select private.has_course_access(p_user, p_course);
 $$;
-revoke all on function public.user_has_course_access(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.user_has_course_access(uuid, uuid) to service_role;
 
 create function public.user_can_view_lesson(p_user uuid, p_lesson uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select private.can_view_lesson(p_user, p_lesson);
 $$;
-revoke all on function public.user_can_view_lesson(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.user_can_view_lesson(uuid, uuid) to service_role;
 
 -- Server-side admin check used by requireAdmin(). Reads the database on every
 -- call, so removing an admin takes effect on their next request.
@@ -624,8 +628,6 @@ create function public.user_is_admin(p_user uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select private.is_admin(p_user);
 $$;
-revoke all on function public.user_is_admin(uuid) from public, anon, authenticated;
-grant execute on function public.user_is_admin(uuid) to service_role;
 
 -- =============================================================================
 -- Row Level Security
@@ -663,9 +665,8 @@ create policy "profiles: admins read all" on public.profiles for select to authe
   using (private.is_admin((select auth.uid())));
 create policy "profiles: update own" on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
--- Students may only change these columns (role, email, etc. are server-only).
-revoke update on public.profiles from authenticated, anon;
-grant update (full_name, marketing_opt_in, reminder_emails) on public.profiles to authenticated;
+-- Students may only change full_name and the two email preferences (column
+-- grants in the Privileges section); role and email are server-only.
 
 -- audit log & settings --------------------------------------------------------
 create policy "audit_log: admins read" on public.audit_log for select to authenticated
@@ -689,7 +690,11 @@ create policy "lessons: published outline is public" on public.lessons for selec
     )
   );
 create policy "lessons: archived courses students have access to" on public.lessons for select to authenticated
-  using (published and private.has_course_access((select auth.uid()), course_id));
+  using (
+    published
+    and exists (select 1 from public.courses c where c.id = course_id and c.status = 'archived')
+    and private.has_course_access((select auth.uid()), course_id)
+  );   -- never drafts, even for a student who was granted access
 create policy "lessons: admins read all" on public.lessons for select to authenticated
   using (private.is_admin((select auth.uid())));
 
@@ -738,11 +743,8 @@ create policy "quiz_questions: with quiz" on public.quiz_questions for select to
   using (exists (select 1 from public.quizzes z where z.id = quiz_id));        -- quizzes RLS applies
 create policy "quiz_options: with question" on public.quiz_options for select to authenticated
   using (exists (select 1 from public.quiz_questions q where q.id = question_id)); -- chained RLS
--- Column privileges: students never receive the answer key or explanations.
-revoke select on public.quiz_options from anon, authenticated;
-grant select (id, question_id, body, position) on public.quiz_options to authenticated;
-revoke select on public.quiz_questions from anon, authenticated;
-grant select (id, quiz_id, prompt, position) on public.quiz_questions to authenticated;
+-- Column privileges (Privileges section): students never receive the answer
+-- key (quiz_options.is_correct) or explanations (quiz_questions.explanation).
 
 create policy "quiz_attempts: read own" on public.quiz_attempts for select to authenticated
   using (user_id = (select auth.uid()));
@@ -796,9 +798,13 @@ create policy "announcements: admins read" on public.announcements for select to
   using (private.is_admin((select auth.uid())));
 
 -- Rate limit: 5 questions/hour, 20/day per student, enforced in the database.
+-- created_at is always set here (a client-supplied timestamp could dodge the
+-- count), and a per-student lock makes parallel inserts count one at a time.
 create function private.enforce_question_rate_limit() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  new.created_at := now();
+  perform pg_advisory_xact_lock(hashtextextended('question:' || coalesce(new.user_id::text, ''), 0));
   if (select count(*) from public.questions
       where user_id = new.user_id and created_at > now() - interval '1 hour') >= 5
      or (select count(*) from public.questions
@@ -869,7 +875,10 @@ begin
     raise exception 'not_allowed' using errcode = '42501';
   end if;
 
-  select duration_seconds into v_duration from public.lessons where id = p_lesson;
+  -- video duration, else the audio file's (audio-only lessons, video still processing)
+  select coalesce(l.duration_seconds, m.audio_duration_seconds) into v_duration
+    from public.lessons l left join public.lesson_media m on m.lesson_id = l.id
+   where l.id = p_lesson;
   v_pos := greatest(0, coalesce(p_position_seconds, 0));
   if v_duration is not null then
     v_pos := least(v_pos, v_duration);
@@ -896,8 +905,6 @@ begin
   update public.profiles set last_active_at = now() where id = v_user;
   return v_row;
 end $$;
-revoke all on function public.save_lesson_progress(uuid, integer) from public, anon;
-grant execute on function public.save_lesson_progress(uuid, integer) to authenticated;
 
 create function public.set_lesson_complete(p_lesson uuid, p_complete boolean)
 returns public.lesson_progress
@@ -923,8 +930,6 @@ begin
   update public.profiles set last_active_at = now() where id = v_user;
   return v_row;
 end $$;
-revoke all on function public.set_lesson_complete(uuid, boolean) from public, anon;
-grant execute on function public.set_lesson_complete(uuid, boolean) to authenticated;
 
 -- Grade a quiz attempt on the server. Returns per-question correctness, the
 -- correct option and the explanation (only after submitting).
@@ -949,6 +954,14 @@ begin
       where user_id = v_user and quiz_id = p_quiz and submitted_at > now() - interval '1 minute') >= 5 then
     raise exception 'quiz_rate_limited' using errcode = 'P0001';
   end if;
+  -- Every question must have a valid answer, or feedback would reveal the key.
+  if not exists (select 1 from public.quiz_questions where quiz_id = p_quiz)
+     or exists (select 1 from public.quiz_questions q
+                where q.quiz_id = p_quiz
+                  and not exists (select 1 from public.quiz_options o
+                                  where o.question_id = q.id and o.id::text = (p_answers ->> q.id::text))) then
+    raise exception 'incomplete_attempt' using errcode = 'P0001', hint = 'Answer every question before submitting.';
+  end if;
 
   select count(*),
          count(*) filter (where o.is_correct),
@@ -971,8 +984,24 @@ begin
 
   return jsonb_build_object('score_percent', v_score, 'passed', v_score >= v_quiz.pass_percent, 'results', v_results);
 end $$;
-revoke all on function public.submit_quiz_attempt(uuid, jsonb) from public, anon;
-grant execute on function public.submit_quiz_attempt(uuid, jsonb) to authenticated;
+
+-- Certificate numbers: JDA-XXXX-XXXX from an alphabet without look-alike
+-- characters (no 0/O, 1/I/L, U), so they can be read aloud. ~39 random bits,
+-- taken from random (non-version) bytes of two v4 UUIDs.
+create function private.new_certificate_number() returns text
+language plpgsql volatile set search_path = '' as $$
+declare
+  v_alphabet constant text := '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+  v_bytes bytea := uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid());
+  v_pos   integer[] := array[0, 1, 2, 3, 4, 5, 16, 17];
+  v_out   text := '';
+  i       integer;
+begin
+  foreach i in array v_pos loop
+    v_out := v_out || substr(v_alphabet, 1 + (get_byte(v_bytes, i) % 30), 1);
+  end loop;
+  return 'JDA-' || substr(v_out, 1, 4) || '-' || substr(v_out, 5, 4);
+end $$;
 
 -- Issue (or return) the student's certificate once every published lesson is
 -- complete. Requires current access and a name on the profile.
@@ -985,7 +1014,7 @@ declare
   v_email text;
   v_title text;
   v_cert  public.certificates;
-  v_hex   text;
+  v_try   integer := 0;
 begin
   if v_user is null or not private.has_course_access(v_user, p_course) then
     raise exception 'not_allowed' using errcode = '42501';
@@ -1007,12 +1036,19 @@ begin
     raise exception 'name_required' using errcode = 'P0001', hint = 'Add your name so it can be printed on the certificate.';
   end if;
   select title into v_title from public.courses where id = p_course;
-  v_hex := upper(replace(gen_random_uuid()::text, '-', ''));
 
-  insert into public.certificates (user_id, course_id, certificate_number, recipient_name, course_title)
-  values (v_user, p_course, 'JDA-' || substr(v_hex, 1, 4) || '-' || substr(v_hex, 13, 4), trim(v_name), v_title)
-  on conflict (user_id, course_id) do nothing
-  returning * into v_cert;
+  loop   -- retry on the (astronomically rare) certificate-number collision
+    begin
+      insert into public.certificates (user_id, course_id, certificate_number, recipient_name, course_title)
+      values (v_user, p_course, private.new_certificate_number(), trim(v_name), v_title)
+      on conflict (user_id, course_id) do nothing
+      returning * into v_cert;
+      exit;
+    exception when unique_violation then
+      v_try := v_try + 1;
+      if v_try >= 3 then raise; end if;
+    end;
+  end loop;
   if v_cert.id is null then   -- concurrent call won the race
     select * into v_cert from public.certificates where user_id = v_user and course_id = p_course;
   else
@@ -1021,8 +1057,6 @@ begin
   end if;
   return v_cert;
 end $$;
-revoke all on function public.issue_my_certificate(uuid) from public, anon;
-grant execute on function public.issue_my_certificate(uuid) to authenticated;
 
 -- Public certificate check for /verify/[number]. Returns only what's printed.
 create function public.verify_certificate(p_number text)
@@ -1032,7 +1066,6 @@ language sql stable security definer set search_path = '' as $$
   from public.certificates c
   where c.certificate_number = upper(trim(p_number));
 $$;
-grant execute on function public.verify_certificate(text) to anon, authenticated;
 
 -- Full-text search across courses, lessons and transcripts (Decision 5).
 -- A locked lesson can only MATCH and RANK on its public title/description:
@@ -1109,7 +1142,6 @@ language sql stable security definer set search_path = '' as $$
   order by r.score desc
   limit greatest(1, least(coalesce(p_limit, 30), 50));
 $$;
-grant execute on function public.search_catalog(text, integer) to anon, authenticated;
 
 -- =============================================================================
 -- Admin RPCs (secret key only). Server code calls requireAdmin() first; these
@@ -1204,6 +1236,9 @@ begin
   perform private.assert_admin(p_actor);
   update public.certificates set revoked_at = now(), revoked_reason = p_reason
    where id = p_certificate and revoked_at is null;
+  if not found then
+    raise exception 'certificate_not_active' using errcode = 'P0002';
+  end if;
   perform private.audit(p_actor, 'certificate.revoke', 'certificate', p_certificate::text,
     jsonb_build_object('reason', p_reason));
 end $$;
@@ -1235,7 +1270,8 @@ begin
    where l.id = o.id;
 end $$;
 
--- Send an announcement to opted-in students (all, or students of one course).
+-- Send an announcement to every student who opted in to announcements.
+-- announcements.course_id is only a link in the email (e.g. "new course").
 -- Idempotent: a second call does nothing.
 create function public.queue_announcement(p_actor uuid, p_announcement uuid) returns integer
 language plpgsql security definer set search_path = '' as $$
@@ -1268,10 +1304,62 @@ end $$;
 -- Stripe RPCs (secret key only; called from verified webhooks and the
 -- reconciliation job). The handler always re-fetches the object from Stripe and
 -- passes its CURRENT state, so duplicate and out-of-order events converge.
+--
+-- Every function that changes a student's access to a course first takes
+-- private.lock_purchase(user, course), so fulfillment, refunds and disputes
+-- for the same student and course run one at a time.
 -- =============================================================================
+
+create function private.lock_purchase(p_user uuid, p_course uuid) returns void
+language sql set search_path = '' as $$
+  select pg_advisory_xact_lock(hashtextextended('purchase:' || coalesce(p_user::text, 'none') || ':' || p_course::text, 0));
+$$;
+
+-- After an order loses its enrollment (full refund, lost dispute), the student
+-- may hold another paid order for the same course that never got access (a
+-- duplicate purchase flagged 'already_enrolled'). Access moves to that order,
+-- so a student never holds a paid, unrefunded order without access.
+-- Caller holds lock_purchase(p_user, p_course). Returns true if access moved.
+create function private.transfer_access_to_other_paid_order(p_user uuid, p_course uuid, p_from_order uuid)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_order public.orders;
+begin
+  if p_user is null or exists (select 1 from public.enrollments
+                               where user_id = p_user and course_id = p_course and revoked_at is null) then
+    return false;
+  end if;
+  select o.* into v_order
+    from public.orders o
+   where o.user_id = p_user and o.course_id = p_course and o.id <> p_from_order
+     and o.status in ('paid', 'partially_refunded')
+     and (o.dispute_status is null or o.dispute_status in ('won', 'warning_closed', 'prevented'))
+     and not exists (select 1 from public.enrollments e where e.order_id = o.id)
+   order by o.created_at
+   limit 1
+   for update;
+  if not found then
+    return false;
+  end if;
+  insert into public.enrollments (user_id, course_id, source, order_id)
+  values (p_user, p_course,
+          case when v_order.amount_discount_cents > 0 then 'coupon' else 'purchase' end::public.enrollment_source,
+          v_order.id);
+  update public.orders set needs_review = false, review_reason = 'access_transferred' where id = v_order.id;
+  perform private.audit(null, 'access.transferred', 'order', v_order.id::text,
+    jsonb_build_object('from_order_id', p_from_order, 'course_id', p_course, 'user_id', p_user));
+  return true;
+end $$;
 
 -- Fulfill a paid (or 100%-off) Checkout Session. Idempotent: the unique
 -- constraint on orders.stripe_checkout_session_id makes a replay a no-op.
+-- Money has already moved, so this never refuses a paid session:
+--  * p_review_reason (e.g. 'price_mismatch' from the handler's check of
+--    metadata.course_id + Product ID + amount) flags the order but still
+--    grants access;
+--  * an unknown user (account deleted between checkout and payment) records
+--    a flagged order with no access, for an admin to refund.
 create function public.fulfill_checkout_session(
   p_session_id        text,
   p_payment_intent_id text,
@@ -1283,27 +1371,30 @@ create function public.fulfill_checkout_session(
   p_total_cents       integer,
   p_promotion_code    text,
   p_stripe_account_id text,
-  p_livemode          boolean
+  p_livemode          boolean,
+  p_review_reason     text default null
 ) returns table (order_id uuid, created boolean, already_enrolled boolean)
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_order uuid;
-  v_enr   uuid;
-  v_email text;
+  v_order  uuid;
+  v_enr    uuid;
+  v_email  text;
+  v_source public.enrollment_source :=
+    case when coalesce(p_discount_cents, 0) > 0 then 'coupon' else 'purchase' end::public.enrollment_source;
 begin
   select email into v_email from public.profiles where id = p_user_id;
-  if v_email is null then
-    raise exception 'unknown_user' using errcode = 'P0002';
-  end if;
+  perform private.lock_purchase(case when v_email is null then null else p_user_id end, p_course_id);
 
   insert into public.orders (
     user_id, course_id, stripe_checkout_session_id, stripe_payment_intent_id,
     stripe_account_id, livemode, currency, amount_subtotal_cents, amount_discount_cents,
-    amount_total_cents, promotion_code
+    amount_total_cents, promotion_code, needs_review, review_reason
   ) values (
-    p_user_id, p_course_id, p_session_id, p_payment_intent_id,
+    case when v_email is null then null else p_user_id end, p_course_id, p_session_id, p_payment_intent_id,
     p_stripe_account_id, p_livemode, p_currency, p_subtotal_cents, coalesce(p_discount_cents, 0),
-    p_total_cents, p_promotion_code
+    p_total_cents, p_promotion_code,
+    v_email is null or p_review_reason is not null,
+    case when v_email is null then 'unknown_user' else p_review_reason end
   )
   on conflict (stripe_checkout_session_id) do nothing
   returning id into v_order;
@@ -1314,10 +1405,15 @@ begin
     return;
   end if;
 
+  if v_email is null then
+    perform private.audit(null, 'order.unknown_user', 'order', v_order::text,
+      jsonb_build_object('session_id', p_session_id, 'user_id', p_user_id));
+    return query select v_order, true, false;
+    return;
+  end if;
+
   insert into public.enrollments (user_id, course_id, source, order_id)
-  values (p_user_id, p_course_id,
-          case when coalesce(p_discount_cents, 0) > 0 then 'coupon' else 'purchase' end::public.enrollment_source,
-          v_order)
+  values (p_user_id, p_course_id, v_source, v_order)
   on conflict do nothing
   returning id into v_enr;
 
@@ -1327,16 +1423,15 @@ begin
     --  * complimentary/scholarship grant: the paid enrollment replaces it, so
     --    access no longer depends on a revocable free grant.
     --  * already paid (second tab): keep the first purchase, flag this order
-    --    for an admin to refund.
+    --    for an admin to refund. If the first order is later refunded or lost
+    --    in a dispute, access moves to this one (transfer_access_...).
     update public.enrollments e
        set revoked_at = now(), revoked_reason = 'superseded'
      where e.user_id = p_user_id and e.course_id = p_course_id and e.revoked_at is null
        and e.order_id is null and e.suspended_at is null;
     if found then
       insert into public.enrollments (user_id, course_id, source, order_id)
-      values (p_user_id, p_course_id,
-              case when coalesce(p_discount_cents, 0) > 0 then 'coupon' else 'purchase' end::public.enrollment_source,
-              v_order)
+      values (p_user_id, p_course_id, v_source, v_order)
       returning id into v_enr;
     else
       update public.orders set needs_review = true, review_reason = 'already_enrolled' where id = v_order;
@@ -1349,7 +1444,8 @@ begin
 end $$;
 
 -- Apply the CURRENT refunded amount of the order's charge.
---   full refund -> revoke the enrollment this order created
+--   full refund -> revoke the enrollment this order created (access moves to
+--                  another paid order of the same course, if there is one)
 --   partial     -> keep access
 --   refund reversed/failed (amount drops below total) -> restore access if the
 --   enrollment was revoked by refund and the student has no other active one.
@@ -1361,10 +1457,12 @@ declare
   v_status public.order_status;
   v_email  text;
 begin
-  select * into v_order from public.orders where stripe_payment_intent_id = p_payment_intent_id for update;
+  select * into v_order from public.orders where stripe_payment_intent_id = p_payment_intent_id;
   if not found then
     return 'order_not_found';
   end if;
+  perform private.lock_purchase(v_order.user_id, v_order.course_id);
+  select * into v_order from public.orders where id = v_order.id for update;   -- fresh state after the lock
 
   v_status := case
     when p_amount_refunded_cents >= v_order.amount_total_cents and v_order.amount_total_cents > 0 then 'refunded'
@@ -1372,12 +1470,15 @@ begin
     else 'paid'
   end;
 
-  update public.orders set amount_refunded_cents = p_amount_refunded_cents, status = v_status
+  update public.orders
+     set amount_refunded_cents = p_amount_refunded_cents, status = v_status,
+         needs_review = case when v_status = 'refunded' then false else needs_review end
    where id = v_order.id;
 
   if v_status = 'refunded' then
     update public.enrollments set revoked_at = now(), revoked_reason = 'refund'
      where order_id = v_order.id and revoked_at is null;
+    perform private.transfer_access_to_other_paid_order(v_order.user_id, v_order.course_id, v_order.id);
   else
     update public.enrollments e set revoked_at = null, revoked_reason = null
      where e.order_id = v_order.id and e.revoked_reason = 'refund'
@@ -1395,13 +1496,18 @@ begin
   return v_status::text;
 end $$;
 
--- Apply the CURRENT status of the latest dispute on the order's charge.
+-- Apply the CURRENT status of a dispute on the order's charge.
 --   open (needs_response, under_review, appeal_*, warning_needs_response,
 --         warning_under_review)                     -> suspend access
 --   won / warning_closed / prevented                -> lift the suspension
---   lost                                            -> revoke access
+--   lost                                            -> revoke access (access
+--                  moves to another paid order of the same course, if any)
 -- ('prevented' is treated as "no chargeback"; if the merchant refunded to
 -- prevent it, the refund webhook applies the refund rule separately.)
+-- Stripe escalates an inquiry in place on the same dispute object, so one
+-- charge normally has one dispute. If a second dispute shows up, an event for
+-- one dispute never overrides another dispute that is still open: it returns
+-- 'ignored_other_dispute_open' and flags the order for an admin.
 -- An unknown status raises: the webhook returns 500 and alerts, rather than
 -- silently guessing about access.
 create function public.apply_dispute_state(p_payment_intent_id text, p_dispute_id text, p_status text) returns text
@@ -1414,10 +1520,20 @@ begin
        'won', 'lost', 'prevented') then
     raise exception 'unknown_dispute_status %', p_status using errcode = '22023';
   end if;
-  select * into v_order from public.orders where stripe_payment_intent_id = p_payment_intent_id for update;
+  select * into v_order from public.orders where stripe_payment_intent_id = p_payment_intent_id;
   if not found then
     return 'order_not_found';
   end if;
+  perform private.lock_purchase(v_order.user_id, v_order.course_id);
+  select * into v_order from public.orders where id = v_order.id for update;
+
+  if v_order.stripe_dispute_id is not null and v_order.stripe_dispute_id <> p_dispute_id
+     and v_order.dispute_status in ('needs_response', 'under_review', 'warning_needs_response',
+                                    'warning_under_review', 'appeal_needs_response', 'appeal_under_review') then
+    update public.orders set needs_review = true, review_reason = 'multiple_disputes' where id = v_order.id;
+    return 'ignored_other_dispute_open';
+  end if;
+
   update public.orders set stripe_dispute_id = p_dispute_id, dispute_status = p_status where id = v_order.id;
 
   if p_status in ('needs_response', 'under_review', 'warning_needs_response', 'warning_under_review',
@@ -1430,6 +1546,7 @@ begin
   elsif p_status = 'lost' then
     update public.enrollments set suspended_at = null, revoked_at = now(), revoked_reason = 'dispute_lost'
      where order_id = v_order.id and revoked_at is null;
+    perform private.transfer_access_to_other_paid_order(v_order.user_id, v_order.course_id, v_order.id);
   end if;
   return p_status;
 end $$;
@@ -1437,12 +1554,19 @@ end $$;
 -- =============================================================================
 -- Email worker RPCs (secret key only)
 -- =============================================================================
--- Claim due jobs. Stale 'sending' rows (worker died) become claimable again
--- after their lock expires. Preferences are re-checked at send time.
+-- Claim due jobs. Stale 'sending' rows (worker died mid-send) become claimable
+-- again after their lock expires, but only until attempts reaches 8; after
+-- that they are 'failed' and show in the admin email log. Preferences and the
+-- recipient address are re-read from profiles at claim time, so a student who
+-- changed their email or opted out isn't mailed at the old address/choice.
 create function public.claim_email_jobs(p_limit integer default 20)
 returns setof public.email_outbox
 language plpgsql security definer set search_path = '' as $$
 begin
+  update public.email_outbox
+     set status = 'failed', locked_until = null, last_error = 'abandoned_after_max_attempts'
+   where status = 'sending' and locked_until < now() and attempts >= 8;
+
   update public.email_outbox o
      set status = 'suppressed', last_error = 'preference_off'
    where o.status = 'queued'
@@ -1451,7 +1575,8 @@ begin
 
   return query
   update public.email_outbox o
-     set status = 'sending', attempts = o.attempts + 1, locked_until = now() + interval '2 minutes'
+     set status = 'sending', attempts = o.attempts + 1, locked_until = now() + interval '2 minutes',
+         to_email = coalesce((select p.email from public.profiles p where p.id = o.user_id), o.to_email)
    where o.id in (
      select id from public.email_outbox
       where (status = 'queued' and next_attempt_at <= now())
@@ -1491,31 +1616,59 @@ language sql security definer set search_path = '' as $$
    where provider_message_id = p_provider_message_id;
 $$;
 
--- Lock down every secret-key-only RPC.
-do $$
-declare f text;
-begin
-  foreach f in array array[
-    'public.bootstrap_first_admin(uuid)',
-    'public.set_admin_role(uuid, uuid, boolean)',
-    'public.grant_course_access(uuid, uuid, uuid, public.enrollment_source, text)',
-    'public.revoke_course_access(uuid, uuid, text)',
-    'public.revoke_certificate(uuid, uuid, text)',
-    'public.log_admin_action(uuid, text, text, text, jsonb)',
-    'public.reorder_lessons(uuid, uuid, uuid[])',
-    'public.queue_announcement(uuid, uuid)',
-    'public.fulfill_checkout_session(text, text, uuid, uuid, text, integer, integer, integer, text, text, boolean)',
-    'public.apply_refund_state(text, integer)',
-    'public.apply_dispute_state(text, text, text)',
-    'public.claim_email_jobs(integer)',
-    'public.complete_email_job(uuid, text)',
-    'public.fail_email_job(uuid, text, boolean)',
-    'public.record_email_delivery(text, text)'
-  ] loop
-    execute format('revoke all on function %s from public, anon, authenticated', f);
-    execute format('grant execute on function %s to service_role', f);
-  end loop;
-end $$;
+
+-- =============================================================================
+-- Privileges. Supabase no longer grants anon/authenticated/service_role access
+-- to new tables and functions automatically, and RLS only filters rows the
+-- role can already reach. So every privilege is granted here, explicitly and
+-- minimally; anything not listed is denied.
+-- =============================================================================
+revoke all on all tables    in schema public  from anon, authenticated;
+revoke all on all functions in schema public  from public, anon, authenticated;
+revoke all on all functions in schema private from public, anon, authenticated;
+
+-- Server (secret key). Bypasses RLS; used only by server code after its own checks.
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+
+-- Visitors and students: catalog and public settings (RLS filters rows).
+grant select on public.courses, public.lessons, public.app_settings to anon, authenticated;
+
+-- Signed-in users (RLS filters every table to their own rows / accessible lessons;
+-- admin rows through private.is_admin).
+grant select on
+  public.profiles, public.lesson_media, public.lesson_transcripts, public.lesson_resources,
+  public.reflection_questions, public.reflection_responses, public.quizzes, public.quiz_attempts,
+  public.orders, public.enrollments, public.lesson_progress, public.certificates,
+  public.questions, public.answers, public.audit_log, public.announcements
+to authenticated;
+-- Never the answer key (is_correct) or explanations: those come only from submit_quiz_attempt.
+grant select (id, quiz_id, prompt, position) on public.quiz_questions to authenticated;
+grant select (id, question_id, body, position) on public.quiz_options  to authenticated;
+
+-- Student writes (everything else goes through RPCs or the server).
+grant update (full_name, marketing_opt_in, reminder_emails) on public.profiles to authenticated;
+grant insert (user_id, question_id, response), update (response), delete on public.reflection_responses to authenticated;
+grant insert (lesson_id, user_id, body) on public.questions to authenticated;
+
+-- Helpers used inside RLS policies (evaluated as the calling role).
+grant execute on function
+  private.is_admin(uuid), private.has_course_access(uuid, uuid),
+  private.can_view_lesson(uuid, uuid), private.setting_enabled(text)
+to anon, authenticated, service_role;
+
+-- Student RPCs.
+grant execute on function
+  public.has_course_access(uuid),
+  public.save_lesson_progress(uuid, integer),
+  public.set_lesson_complete(uuid, boolean),
+  public.submit_quiz_attempt(uuid, jsonb),
+  public.issue_my_certificate(uuid)
+to authenticated;
+
+-- Public RPCs.
+grant execute on function public.search_catalog(text, integer), public.verify_certificate(text) to anon, authenticated;
 
 -- =============================================================================
 -- Storage buckets. Covers are public (Decision 3). Everything else is private

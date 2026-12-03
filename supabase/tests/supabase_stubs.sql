@@ -27,8 +27,9 @@ create table storage.buckets (
   file_size_limit bigint, allowed_mime_types text[]
 );
 
--- Supabase's default grants on the public schema (RLS does the real work).
+-- Current Supabase platform behavior: the API roles can use the public
+-- schema, but new tables get NO automatic grants for anon/authenticated
+-- (https://supabase.com/changelog/45329). Functions keep Postgres' default
+-- EXECUTE for PUBLIC, so the migration must revoke what it doesn't intend.
+-- The migration grants everything it needs explicitly.
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;

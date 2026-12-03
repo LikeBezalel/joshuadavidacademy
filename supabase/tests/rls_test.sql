@@ -9,6 +9,15 @@ begin
   if coalesce(ok, false) then raise notice 'PASS %', msg; else raise warning 'FAIL %', msg; end if;
 end $$;
 grant execute on function public._t(boolean, text) to anon, authenticated, service_role;
+-- true when the current role has no privilege to run the statement at all
+create function public._denied(p_sql text) returns boolean language plpgsql as $$
+begin
+  execute p_sql;
+  return false;
+exception when insufficient_privilege then
+  return true;
+end $$;
+grant execute on function public._denied(text) to anon, authenticated, service_role;
 
 -- ids
 \set admin  '''00000000-0000-0000-0000-0000000000aa'''
@@ -105,14 +114,14 @@ select ts_rank(search_tsv, websearch_to_tsquery('english', 'mustard')) as exp_lo
 set role anon; set request.jwt.claims = '';
 select public._t((select count(*) from public.courses) = 2, 'anon: sees only published courses');
 select public._t((select count(*) from public.lessons) = 3, 'anon: sees published outline of published courses only');
-select public._t((select count(*) from public.lesson_media) = 0, 'anon: no lesson_media');
-select public._t((select count(*) from public.lesson_transcripts) = 0, 'anon: no transcripts');
-select public._t((select count(*) from public.lesson_resources) = 0, 'anon: no resources');
-select public._t((select count(*) from public.enrollments) = 0, 'anon: no enrollments');
-select public._t((select count(*) from public.profiles) = 0, 'anon: no profiles');
-select public._t((select count(*) from public.audit_log) = 0, 'anon: no audit log');
-select public._t((select count(*) from public.email_outbox) = 0, 'anon: no email outbox');
-select public._t((select count(*) from public.certificates) = 0, 'anon: no certificates table access');
+select public._t(public._denied('select 1 from public.lesson_media'), 'anon: no privilege on lesson_media');
+select public._t(public._denied('select 1 from public.lesson_transcripts'), 'anon: no privilege on lesson_transcripts');
+select public._t(public._denied('select 1 from public.lesson_resources'), 'anon: no privilege on lesson_resources');
+select public._t(public._denied('select 1 from public.enrollments'), 'anon: no privilege on enrollments');
+select public._t(public._denied('select 1 from public.profiles'), 'anon: no privilege on profiles');
+select public._t(public._denied('select 1 from public.audit_log'), 'anon: no privilege on audit_log');
+select public._t(public._denied('select 1 from public.email_outbox'), 'anon: no privilege on email_outbox');
+select public._t(public._denied('select 1 from public.certificates'), 'anon: no privilege on certificates');
 select public._t((select count(*) from public.app_settings) = 3, 'anon: non-secret settings readable');
 select public._t((select is_valid from public.verify_certificate('jda-aaaa-bbbb')), 'anon: can verify a certificate by number');
 select public._t((select bool_and(locked) from public.search_catalog('mustard') where result_type = 'lesson'), 'anon: lesson matched by title shows as locked');
@@ -282,10 +291,8 @@ select public._t((select count(*) from public.courses) = 4, 'admin: sees drafts 
 select public._t((select count(*) from public.lesson_media) = 6, 'admin: reads lesson_media');
 select public._t((select count(*) from public.reflection_responses) = 0, 'admin: reflections stay private to the student');
 select public._t((select count(*) from public.audit_log) >= 1, 'admin: reads audit log');
-select public._t((select count(*) from public.email_outbox) = 0, 'admin: outbox (contains recipient emails) is server-only');
-do $$ begin update public.courses set title = 'hacked' where slug = 'faith';
-  perform public._t((select title from public.courses where slug = 'faith') <> 'hacked', 'admin: no direct writes from the browser (server code only)');
-end $$;
+select public._t(public._denied('select 1 from public.email_outbox'), 'admin: outbox (contains recipient emails) is server-only (no privilege)');
+select public._t(public._denied('update public.courses set title = ''hacked'' where slug = ''faith'''), 'admin: no direct writes from the browser (server code only; no privilege)');
 reset role;
 
 -- =============================================================================
@@ -472,4 +479,234 @@ select public._t((select position from public.lessons where id = :L3) = 0, 'reor
 do $$ begin perform public.reorder_lessons('00000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000001', array[]::uuid[]);
   perform public._t(false, 'reorder requires an admin actor');
 exception when insufficient_privilege then perform public._t(true, 'reorder requires an admin actor'); end $$;
+reset role;
+
+-- =============================================================================
+-- Fixes from the independent review (finding IDs in brackets)
+-- =============================================================================
+\set s4    '''00000000-0000-0000-0000-000000000004'''
+\set s5    '''00000000-0000-0000-0000-000000000005'''
+\set s6    '''00000000-0000-0000-0000-000000000006'''
+\set s7    '''00000000-0000-0000-0000-000000000007'''
+\set grace '''c0000000-0000-0000-0000-000000000005'''
+\set empty '''c0000000-0000-0000-0000-000000000006'''
+\set G1    '''10000000-0000-0000-0000-000000000011'''
+\set G2    '''10000000-0000-0000-0000-000000000012'''
+\set G3    '''10000000-0000-0000-0000-000000000013'''
+\set GQ    '''40000000-0000-0000-0000-000000000011'''
+insert into auth.users (id, email) values
+  (:s4, 'student4@example.com'), (:s5, 'student5@example.com'),
+  (:s6, 'student6@example.com'), (:s7, 'student7@example.com');
+insert into public.courses (id, slug, title, status, price_cents) values
+  (:grace, 'grace', 'Amazing Grace', 'published', 3900),
+  (:empty, 'empty', 'No Students Yet', 'published', 1900);
+insert into public.lessons (id, course_id, title, position, duration_seconds, published) values
+  (:G1, :grace, 'Grace One', 0, 1000, true),
+  (:G2, :grace, 'Audio Only', 1, null, true),
+  (:G3, :grace, 'Still Processing', 2, null, true);
+insert into public.lesson_media (lesson_id, audio_duration_seconds) values (:G2, 1000);
+insert into public.quizzes (id, lesson_id, published) values (:GQ, :G1, true);
+insert into public.quiz_questions (id, quiz_id, prompt, explanation, position) values
+  ('41000000-0000-0000-0000-000000000011', :GQ, 'Q one', 'Because one.', 0),
+  ('41000000-0000-0000-0000-000000000012', :GQ, 'Q two', 'Because two.', 1);
+insert into public.quiz_options (id, question_id, body, is_correct, position) values
+  ('42000000-0000-0000-0000-000000000011', '41000000-0000-0000-0000-000000000011', 'right', true, 0),
+  ('42000000-0000-0000-0000-000000000012', '41000000-0000-0000-0000-000000000011', 'wrong', false, 1),
+  ('42000000-0000-0000-0000-000000000013', '41000000-0000-0000-0000-000000000012', 'right', true, 0),
+  ('42000000-0000-0000-0000-000000000014', '41000000-0000-0000-0000-000000000012', 'wrong', false, 1);
+insert into public.enrollments (user_id, course_id, source, granted_by) values
+  (:s4, :grace, 'complimentary', :admin),
+  (:s5, :draft, 'complimentary', :admin);
+update public.app_settings set value = 'true' where key = 'quizzes_enabled';
+
+-- [DB-01 / TEST-01] privilege inventory: exactly the intended grants exist -----
+select public._t((select string_agg(table_name || ':' || privilege_type, ',' order by table_name, privilege_type)
+                    from information_schema.role_table_grants
+                   where grantee = 'anon' and table_schema = 'public')
+                 = 'app_settings:SELECT,courses:SELECT,lessons:SELECT', '[DB-01] anon: SELECT on courses, lessons, app_settings only');
+select public._t((select string_agg(table_name || ':' || privilege_type, ',' order by table_name, privilege_type)
+                    from information_schema.role_table_grants
+                   where grantee = 'authenticated' and table_schema = 'public' and privilege_type <> 'SELECT')
+                 = 'reflection_responses:DELETE', '[DB-01] authenticated: no table-wide write privilege except deleting own reflections');
+select public._t((select string_agg(table_name || '.' || column_name || ':' || privilege_type, ',' order by table_name, privilege_type, column_name)
+                    from information_schema.column_privileges
+                   where grantee = 'authenticated' and table_schema = 'public' and privilege_type <> 'SELECT')
+                 = 'profiles.full_name:UPDATE,profiles.marketing_opt_in:UPDATE,profiles.reminder_emails:UPDATE,'
+                   'questions.body:INSERT,questions.lesson_id:INSERT,questions.user_id:INSERT,'
+                   'reflection_responses.question_id:INSERT,reflection_responses.response:INSERT,reflection_responses.user_id:INSERT,'
+                   'reflection_responses.response:UPDATE', '[DB-01] authenticated: column write grants are exactly the student-editable columns');
+select public._t(not exists (select 1 from information_schema.role_table_grants
+                              where grantee = 'authenticated' and table_schema = 'public'
+                                and table_name in ('email_outbox', 'stripe_events', 'stripe_catalog', 'quiz_options', 'quiz_questions')),
+                 '[DB-01] authenticated: no table-wide access to outbox, Stripe tables or the quiz answer key');
+select public._t((select string_agg(p.proname, ',' order by p.proname) from pg_proc p
+                   where p.pronamespace = 'public'::regnamespace and p.proname not like '\_%'
+                     and has_function_privilege('anon', p.oid, 'execute'))
+                 = 'search_catalog,verify_certificate', '[DB-01] anon can execute only search_catalog and verify_certificate');
+select public._t((select string_agg(p.proname, ',' order by p.proname) from pg_proc p
+                   where p.pronamespace = 'public'::regnamespace and p.proname not like '\_%'
+                     and has_function_privilege('authenticated', p.oid, 'execute'))
+                 = 'has_course_access,issue_my_certificate,save_lesson_progress,search_catalog,set_lesson_complete,submit_quiz_attempt,verify_certificate',
+                 '[DB-01] authenticated can execute only the student RPCs');
+select public._t((select count(*) from pg_proc p where p.pronamespace = 'private'::regnamespace
+                     and has_function_privilege('authenticated', p.oid, 'execute')) = 4,
+                 '[DB-01] only the 4 RLS helpers in private are executable by API roles');
+select public._t(not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace
+                              and c.relkind = 'r' and not c.relrowsecurity),
+                 '[DB-01] every public table has RLS enabled');
+select public._t((select bool_and(has_function_privilege('service_role', p.oid, 'execute'))
+                    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like '\_%'),
+                 '[DB-01] server (service_role) can execute every public RPC');
+
+-- [DB-03] a grantee of a DRAFT course never sees its lessons --------------------
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000005"}';
+select public._t((select count(*) from public.lessons where course_id = 'c0000000-0000-0000-0000-000000000002') = 0, '[DB-03] grantee of a draft course does not see its lessons');
+select public._t((select count(*) from public.courses where id = 'c0000000-0000-0000-0000-000000000002') = 0, '[DB-03] ...consistent with the course row being hidden');
+reset role;
+
+-- [SEC-01] questions: created_at can't be spoofed --------------------------------
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000004"}';
+select public._t(public._denied('insert into public.questions (lesson_id, user_id, body, created_at) values (''10000000-0000-0000-0000-000000000011'', ''00000000-0000-0000-0000-000000000004'', ''old'', ''2000-01-01'')'),
+                 '[SEC-01] student cannot set questions.created_at (no column privilege)');
+reset role;
+set role service_role;
+insert into public.questions (id, lesson_id, user_id, body, created_at) values
+  ('30000000-0000-0000-0000-000000000011', :G1, :s4, 'backdated', '2000-01-01');
+select public._t((select created_at > now() - interval '1 minute' from public.questions where id = '30000000-0000-0000-0000-000000000011'), '[SEC-01] created_at is always set by the database (backdating ignored)');
+reset role;
+
+-- [SEC-02] quiz: no answer key without a complete attempt -------------------------
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000004"}';
+do $$ begin perform public.submit_quiz_attempt('40000000-0000-0000-0000-000000000011', '{}'::jsonb);
+  perform public._t(false, '[SEC-02] empty quiz submission is rejected');
+exception when raise_exception then perform public._t(sqlerrm = 'incomplete_attempt', '[SEC-02] empty quiz submission is rejected'); end $$;
+do $$ begin perform public.submit_quiz_attempt('40000000-0000-0000-0000-000000000011', '{"41000000-0000-0000-0000-000000000011":"42000000-0000-0000-0000-000000000011"}'::jsonb);
+  perform public._t(false, '[SEC-02] partial quiz submission is rejected');
+exception when raise_exception then perform public._t(sqlerrm = 'incomplete_attempt', '[SEC-02] partial quiz submission is rejected'); end $$;
+do $$ begin perform public.submit_quiz_attempt('40000000-0000-0000-0000-000000000011',
+    '{"41000000-0000-0000-0000-000000000011":"42000000-0000-0000-0000-000000000011","41000000-0000-0000-0000-000000000012":"42000000-0000-0000-0000-000000000011"}'::jsonb);
+  perform public._t(false, '[SEC-02] an option from another question does not count as an answer');
+exception when raise_exception then perform public._t(sqlerrm = 'incomplete_attempt', '[SEC-02] an option from another question does not count as an answer'); end $$;
+select public._t((select count(*) from public.quiz_attempts where quiz_id = :GQ) = 0, '[SEC-02] rejected submissions record nothing');
+select public._t((public.submit_quiz_attempt(:GQ,
+    '{"41000000-0000-0000-0000-000000000011":"42000000-0000-0000-0000-000000000011","41000000-0000-0000-0000-000000000012":"42000000-0000-0000-0000-000000000014"}'::jsonb) ->> 'score_percent')::int = 50,
+    '[SEC-02] a complete submission is scored');
+
+-- [DB-06] audio-only / still-processing lessons ---------------------------------
+select (public.save_lesson_progress(:G2, 999999)).last_position_seconds;
+select public._t((select last_position_seconds = 1000 and completed_via = 'watched' from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000012'),
+                 '[DB-06] audio-only lesson: position clamped to audio length and auto-completes at 90%');
+select (public.save_lesson_progress(:G3, 500)).last_position_seconds;
+select public._t((select last_position_seconds = 500 and completed_at is null from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000013'),
+                 '[DB-06] no known duration: position saved, no auto-complete');
+select (public.set_lesson_complete(:G3, true)).completed_via;
+select public._t((select completed_via = 'manual' from public.lesson_progress where lesson_id = '10000000-0000-0000-0000-000000000013'), '[DB-06] ...manual completion still works');
+reset role;
+
+-- [DB-02] a course with students can't go back to draft -------------------------
+set role service_role;
+do $$ begin update public.courses set status = 'draft' where id = 'c0000000-0000-0000-0000-000000000005';
+  perform public._t(false, '[DB-02] published -> draft blocked while students have access');
+exception when raise_exception then perform public._t(sqlerrm = 'course_has_students', '[DB-02] published -> draft blocked while students have access'); end $$;
+update public.courses set status = 'draft' where id = :empty;
+select public._t((select status from public.courses where id = :empty) = 'draft', '[DB-02] a course without students can still go back to draft');
+update public.courses set status = 'archived' where id = :grace;
+select public._t(public.user_can_view_lesson(:s4, :G1), '[DB-02] archiving keeps student access');
+update public.courses set status = 'published' where id = :grace;
+reset role;
+
+-- [DB-04] quiz attempts are history: deleting the lesson/quiz is blocked ----------
+do $$ begin delete from public.lessons where id = '10000000-0000-0000-0000-000000000011';
+  perform public._t(false, '[DB-04] a lesson whose quiz has attempts cannot be deleted');
+exception when foreign_key_violation then perform public._t(true, '[DB-04] a lesson whose quiz has attempts cannot be deleted'); end $$;
+do $$ begin delete from public.quizzes where id = '40000000-0000-0000-0000-000000000011';
+  perform public._t(false, '[DB-04] a quiz with attempts cannot be deleted');
+exception when foreign_key_violation then perform public._t(true, '[DB-04] a quiz with attempts cannot be deleted'); end $$;
+
+-- [DB-05] certificate numbers -----------------------------------------------------
+select public._t((select count(distinct n) = 5000 and bool_and(n ~ '^JDA-[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$')
+                    from (select private.new_certificate_number() as n from generate_series(1, 5000)) x),
+                 '[DB-05] 5,000 numbers: all unique, readable alphabet, JDA-XXXX-XXXX');
+select public._t((select certificate_number ~ '^JDA-[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$' from public.certificates where user_id = :s1 and course_id = :faith),
+                 '[DB-05] issued certificate uses the new format');
+select public._t((select count(distinct substr(private.new_certificate_number(), 10, 1)) from generate_series(1, 500)) > 20,
+                 '[DB-05] second block varies (no fixed UUID version digit)');
+
+-- [DOC-01c] revoking a certificate that doesn't exist ------------------------------
+set role service_role;
+select count(*) as audit_before from public.audit_log \gset
+do $$ begin perform public.revoke_certificate('00000000-0000-0000-0000-0000000000aa', gen_random_uuid(), 'typo');
+  perform public._t(false, '[DOC-01] revoking an unknown certificate raises');
+exception when no_data_found then perform public._t(true, '[DOC-01] revoking an unknown certificate raises'); end $$;
+select public._t((select count(*) from public.audit_log) = :'audit_before'::int, '[DOC-01] ...and writes no audit entry');
+
+-- [PAY-02 / ADV-6] duplicate purchase, first refunded -> access moves to the second
+select * from public.fulfill_checkout_session('cs_g1', 'pi_g1', :s6, :grace, 'usd', 3900, 0, 3900, null, 'acct_test', false);
+select * from public.fulfill_checkout_session('cs_g2', 'pi_g2', :s6, :grace, 'usd', 3900, 0, 3900, null, 'acct_test', false);
+select public._t((select review_reason = 'already_enrolled' from public.orders where stripe_checkout_session_id = 'cs_g2'), '[PAY-02] second tab purchase flagged');
+select public.apply_refund_state('pi_g1', 3900);
+select public._t(public.user_has_course_access(:s6, :grace)
+             and (select o.stripe_checkout_session_id from public.enrollments e join public.orders o on o.id = e.order_id
+                   where e.user_id = :s6 and e.course_id = :grace and e.revoked_at is null) = 'cs_g2',
+                 '[PAY-02] refunding the first order moves access to the second paid order');
+select public._t((select not needs_review and review_reason = 'access_transferred' from public.orders where stripe_checkout_session_id = 'cs_g2'), '[PAY-02] ...and clears its review flag');
+select public._t((select count(*) from public.audit_log where action = 'access.transferred') = 1, '[PAY-02] ...audited');
+select public.apply_refund_state('pi_g2', 3900);
+select public._t(not public.user_has_course_access(:s6, :grace)
+             and not exists (select 1 from public.enrollments where user_id = :s6 and course_id = :grace and revoked_at is null),
+                 '[PAY-02] both orders refunded -> no access');
+select public.apply_refund_state('pi_g1', 3900);
+select public._t(not public.user_has_course_access(:s6, :grace), '[PAY-02] refund replay does not resurrect access');
+
+-- [PAY-02 / ADV-7] buy again while a dispute is open; dispute lost -> access via the new order
+select * from public.fulfill_checkout_session('cs_d1', 'pi_d1', :s7, :grace, 'usd', 3900, 0, 3900, null, 'acct_test', false);
+select public.apply_dispute_state('pi_d1', 'dp_d1', 'needs_response');
+select * from public.fulfill_checkout_session('cs_d2', 'pi_d2', :s7, :grace, 'usd', 3900, 0, 3900, null, 'acct_test', false);
+select public._t(not public.user_has_course_access(:s7, :grace), '[PAY-02] (open dispute keeps the course suspended meanwhile)');
+select public.apply_dispute_state('pi_d1', 'dp_d1', 'lost');
+select public._t(public.user_has_course_access(:s7, :grace), '[PAY-02] lost dispute moves access to the other paid order');
+
+-- [PAY-06] a second dispute never overrides one that is still open -----------------
+select public.apply_dispute_state('pi_d2', 'dp_x', 'needs_response');
+select public._t(public.apply_dispute_state('pi_d2', 'dp_y', 'won') = 'ignored_other_dispute_open', '[PAY-06] event for another dispute ignored while one is open');
+select public._t(not public.user_has_course_access(:s7, :grace)
+             and (select needs_review and review_reason = 'multiple_disputes' and stripe_dispute_id = 'dp_x' from public.orders where stripe_checkout_session_id = 'cs_d2'),
+                 '[PAY-06] ...access stays suspended and the order is flagged');
+select public.apply_dispute_state('pi_d2', 'dp_x', 'won');
+select public._t(public.user_has_course_access(:s7, :grace), '[PAY-06] the open dispute still controls access (won restores)');
+
+-- [PAY-05] the account was deleted between checkout and payment ---------------------
+select public._t((select created and not already_enrolled
+                    from public.fulfill_checkout_session('cs_ghost', 'pi_ghost', gen_random_uuid(), :grace, 'usd', 3900, 0, 3900, null, 'acct_test', false)),
+                 '[PAY-05] unknown user: fulfillment does not raise (webhook returns 200)');
+select public._t((select user_id is null and needs_review and review_reason = 'unknown_user' from public.orders where stripe_checkout_session_id = 'cs_ghost'),
+                 '[PAY-05] ...order recorded and flagged for an admin refund');
+select public._t((select count(*) from public.email_outbox where dedupe_key = 'receipt:' || (select id from public.orders where stripe_checkout_session_id = 'cs_ghost')) = 0,
+                 '[PAY-05] ...no email to a deleted account');
+select public.apply_refund_state('pi_ghost', 3900);
+select public._t((select status = 'refunded' and not needs_review from public.orders where stripe_checkout_session_id = 'cs_ghost'),
+                 '[PAY-05] refunding it clears the review flag');
+
+-- [PAY-01] identity/price mismatch: flag, never withhold access ----------------------
+select * from public.fulfill_checkout_session('cs_pm', 'pi_pm', :s5, :grace, 'usd', 2900, 0, 2900, null, 'acct_test', false, 'price_mismatch');
+select public._t(public.user_has_course_access(:s5, :grace)
+             and (select needs_review and review_reason = 'price_mismatch' from public.orders where stripe_checkout_session_id = 'cs_pm'),
+                 '[PAY-01] paid session with a mismatched price still grants access, flagged for review');
+
+-- [EMAIL-01 / EMAIL-02] outbox worker ----------------------------------------------
+reset role;
+update public.email_outbox set status = 'sent' where status in ('queued', 'sending');
+insert into public.email_outbox (id, kind, user_id, to_email, dedupe_key, status, attempts, locked_until) values
+  ('60000000-0000-0000-0000-000000000001', 'purchase_receipt', :s4, 'x@example.com', 'test:stuck8', 'sending', 8, now() - interval '1 minute'),
+  ('60000000-0000-0000-0000-000000000002', 'purchase_receipt', :s4, 'x@example.com', 'test:stuck3', 'sending', 3, now() - interval '1 minute');
+insert into public.email_outbox (id, kind, user_id, to_email, dedupe_key) values
+  ('60000000-0000-0000-0000-000000000003', 'purchase_receipt', :s4, 'old-address@example.com', 'test:moved');
+set role service_role;
+select count(*) as reclaimed from public.claim_email_jobs(100) \gset
+select public._t((select status = 'failed' and last_error = 'abandoned_after_max_attempts' from public.email_outbox where id = '60000000-0000-0000-0000-000000000001'),
+                 '[EMAIL-01] a job that crashed the worker 8 times is failed, not reclaimed forever');
+select public._t((select status = 'sending' and attempts = 4 from public.email_outbox where id = '60000000-0000-0000-0000-000000000002') and :'reclaimed'::int = 2,
+                 '[EMAIL-01] a stale job under the cap is reclaimed');
+select public._t((select to_email from public.email_outbox where id = '60000000-0000-0000-0000-000000000003') = 'student4@example.com',
+                 '[EMAIL-02] recipient address is re-read from the profile at send time');
 reset role;
