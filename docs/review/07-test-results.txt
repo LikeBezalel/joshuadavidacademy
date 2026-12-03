@@ -1,0 +1,189 @@
+Generated: 2026-12-03 05:45 UTC
+Database:  PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Command:   supabase/tests/run.sh
+
+PASS new users default to student
+PASS profile email lowercased
+PASS bootstrap: first admin created when none exist
+PASS bootstrap: refused once an admin exists (env cannot keep overriding)
+PASS bootstrap: second call changed nothing
+PASS bootstrap: audited
+PASS answer marks question answered
+PASS outbox: each new question queues an email to the admin
+PASS outbox: each answer queues an email to the asker
+PASS anon: sees only published courses
+PASS anon: sees published outline of published courses only
+PASS anon: no lesson_media
+PASS anon: no transcripts
+PASS anon: no resources
+PASS anon: no enrollments
+PASS anon: no profiles
+PASS anon: no audit log
+PASS anon: no email outbox
+PASS anon: no certificates table access
+PASS anon: non-secret settings readable
+PASS anon: can verify a certificate by number
+PASS anon: lesson matched by title shows as locked
+PASS anon: locked hit snippet never comes from the transcript
+PASS anon: word only in a locked transcript returns NO result (no existence leak)
+PASS anon: locked lesson rank ignores transcript (no ranking leak)
+PASS anon: search never returns draft content
+PASS anon: archived course content not searchable
+PASS anon: cannot call user_has_course_access
+PASS anon: free preview still needs an account
+PASS s2: no access to paid course
+PASS s2: reads only own profile
+PASS s2: cannot see other students enrollments
+PASS s2: cannot see other students orders
+PASS s2: cannot read locked transcript
+PASS s2: cannot read locked resources
+PASS s2: cannot read locked reflection questions
+PASS s2: cannot read s1 reflections
+PASS s2: cannot see Q&A on locked lesson (even public)
+PASS s2: cannot see answers on locked lesson
+PASS s2: no lesson_media
+PASS s2: no quiz on locked lesson
+PASS s2: no audit log
+PASS s2: archived course hidden
+PASS s2: no one else's progress
+PASS s2: locked transcript not searchable when signed in either
+PASS s2: free preview works with a free account
+PASS s2: cannot save progress on locked lesson
+PASS s2: cannot self-enroll
+PASS s2: cannot promote self to admin (column not granted)
+PASS s2: cannot change profile email directly
+PASS s2: can update own name and email preferences
+PASS s2: cannot ask on locked lesson
+PASS s2: cannot answer reflection on locked lesson
+PASS s2: cannot call fulfill_checkout_session
+PASS s2: cannot call set_admin_role
+PASS s2: cannot call bootstrap_first_admin
+PASS s2: cannot call grant_course_access
+PASS s2: cannot call apply_dispute_state
+PASS s1: has access via complimentary grant
+PASS s1: reads transcripts of owned lessons (incl. archived course)
+PASS s1: reads study guide row
+PASS s1: still never sees lesson_media (server signs URLs)
+PASS s1: unpublished lesson hidden
+PASS s1: archived course still visible to its student
+PASS s1: archived course lessons visible to its student
+PASS s1: sees own private + public questions
+PASS s1: sees answers to own questions
+PASS s1: transcript search finds spoken phrase with snippet
+PASS s1: transcript boosts rank only for a student with access
+PASS s1: archived course transcript searchable by its student
+PASS s1: quizzes hidden while the quizzes_enabled flag is off
+PASS s1: cannot submit a quiz while the flag is off
+PASS s1: 50% watched is not complete
+PASS s1: 90% watched marks complete
+PASS s1: rewatching keeps max + completion, updates resume point
+PASS s1: position clamped to duration
+PASS s1: seeking ahead never inflates hours studied (35s cap per save)
+PASS s1: no certificate before every published lesson is complete
+PASS s1: manual mark-complete works
+PASS s1: certificate needs a name
+PASS s1: certificate issued when complete (unpublished lesson ignored)
+PASS s1: re-issuing returns the same certificate
+PASS s1: cannot self-publish a question
+PASS s1: 6th question in an hour is rate-limited
+PASS outbox: exactly one completion email per certificate
+PASS s1: sees quiz and options once enabled
+PASS s1: answer key column is not readable
+PASS s1: explanations hidden until submission
+PASS s1: correct answer graded on the server and passes
+PASS s1: wrong answer scores 0
+PASS s1: attempts recorded
+PASS s3: sees only the PUBLIC question on a lesson they own
+PASS s3: sees only the public answer
+PASS s3: cannot read s1 reflections
+PASS s3: cannot read s1 quiz attempts
+PASS s3: normal playback counts toward hours studied
+PASS s3: cannot read s1 progress
+PASS s3: cannot read s1 certificates
+PASS admin: sees drafts and archived
+PASS admin: reads lesson_media
+PASS admin: reflections stay private to the student
+PASS admin: reads audit log
+PASS admin: outbox (contains recipient emails) is server-only
+PASS admin: no direct writes from the browser (server code only)
+PASS admins: an admin can add an admin
+PASS admins: a student cannot make anyone admin (actor re-checked in the DB)
+PASS admins: all admins are equal (new admin removed the original one)
+PASS admins: the last admin cannot be removed
+PASS admins: the last admin's account cannot be deleted
+PASS admins: removal takes effect immediately (next DB check)
+PASS admins: removed admin is back to student visibility on the next query
+PASS admins: every role change audited
+PASS audit log is append-only (update)
+PASS audit log is append-only (delete)
+PASS webhook replay: second fulfillment is a no-op
+PASS webhook replay: exactly one order
+PASS webhook replay: exactly one enrollment
+PASS webhook replay: exactly one receipt email queued
+PASS discounted purchase recorded as coupon source
+PASS purchase grants access
+PASS refund before fulfillment reports order_not_found (webhook retries)
+PASS partial refund recorded
+PASS partial refund keeps access
+PASS full refund recorded
+PASS full refund revokes access
+PASS full refund: paid lesson no longer viewable
+PASS refund replay is idempotent
+PASS one refund email per refund amount (partial + full), none on replay
+PASS refund keeps learning progress
+PASS refund reversed by Stripe (amount back to 0) recorded
+PASS refund reversal restores access
+PASS repurchase after refund grants access again
+PASS repurchase: previous progress is restored
+PASS repurchase: history kept, one active enrollment
+PASS late refund reversal on the OLD order never creates a second active enrollment
+PASS dispute before fulfillment reports order_not_found
+PASS open dispute suspends access
+PASS suspension is not a revocation
+PASS won dispute restores access
+PASS lost dispute revokes access
+PASS dispute replay is idempotent
+PASS inquiry (warning_*) suspends access
+PASS inquiry closed restores access
+PASS dispute under appeal keeps access suspended
+PASS prevented dispute restores access
+PASS unknown dispute status is rejected
+PASS admin grants complimentary access
+PASS granting twice is a no-op
+PASS grant audited once
+PASS admin cannot fabricate a purchase enrollment
+PASS purchase supersedes a complimentary grant
+PASS superseding purchase is not flagged for review
+PASS free grant kept as history (superseded)
+PASS duplicate paid purchase flagged needs_review
+PASS duplicate purchase: course still appears once
+PASS refunding the duplicate order does not remove access from the first
+PASS admin revoke removes access
+PASS revoke audited
+PASS admin: sees all orders
+PASS s1: sees only own orders
+PASS s1: sees own enrollments only
+PASS announcement goes to opted-in students only
+PASS sending an announcement twice queues nothing new
+PASS worker claims due emails
+PASS preference re-checked at send time (opt-out suppresses)
+PASS claimed jobs are locked from a second worker
+PASS retryable failure is re-queued with backoff
+PASS completed jobs marked sent
+PASS dedupe keys are unique (no duplicate emails)
+PASS a lesson with student progress cannot be deleted (unpublish instead)
+PASS an answered reflection prompt cannot be deleted
+PASS a purchase enrollment must reference an order
+PASS new lesson after completion leaves the certificate valid
+PASS reorder_lessons reorders atomically
+PASS reorder requires an admin actor
+---- sql: 175 passed, 0 failed
+PASS concurrency: simultaneous bootstraps create exactly one admin
+PASS concurrency: duplicate webhook in parallel creates one order
+PASS concurrency: duplicate webhook in parallel creates one enrollment
+PASS concurrency: two purchases in parallel leave one active enrollment
+PASS concurrency: the losing parallel purchase is flagged for review
+PASS concurrency: admins removing each other in parallel cannot leave zero admins
+---- concurrency: 6 passed, 0 failed
+
+Exit code: 0

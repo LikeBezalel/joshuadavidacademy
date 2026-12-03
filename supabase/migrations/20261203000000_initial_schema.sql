@@ -361,9 +361,11 @@ create table public.orders (
   status                     public.order_status not null default 'paid',
   -- Latest Stripe dispute on this payment (status as reported by Stripe).
   stripe_dispute_id          text,
+  -- Values from Stripe's Dispute object (checked 2026-12-03; see docs/PLAN.md).
   dispute_status             text check (dispute_status in (
                                'warning_needs_response', 'warning_under_review', 'warning_closed',
-                               'needs_response', 'under_review', 'won', 'lost')),
+                               'needs_response', 'under_review', 'appeal_needs_response',
+                               'appeal_under_review', 'won', 'lost', 'prevented')),
   -- Set when a paid order could not grant access (e.g. the student already
   -- had access through another grant). Admins resolve (usually a refund).
   needs_review               boolean not null default false,
@@ -1394,16 +1396,22 @@ begin
 end $$;
 
 -- Apply the CURRENT status of the latest dispute on the order's charge.
---   open (needs_response, under_review, warning_*) -> suspend access
---   won / warning_closed                           -> lift the suspension
---   lost                                           -> revoke access
+--   open (needs_response, under_review, appeal_*, warning_needs_response,
+--         warning_under_review)                     -> suspend access
+--   won / warning_closed / prevented                -> lift the suspension
+--   lost                                            -> revoke access
+-- ('prevented' is treated as "no chargeback"; if the merchant refunded to
+-- prevent it, the refund webhook applies the refund rule separately.)
+-- An unknown status raises: the webhook returns 500 and alerts, rather than
+-- silently guessing about access.
 create function public.apply_dispute_state(p_payment_intent_id text, p_dispute_id text, p_status text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   v_order public.orders;
 begin
   if p_status is null or p_status not in ('needs_response', 'under_review', 'warning_needs_response',
-       'warning_under_review', 'warning_closed', 'won', 'lost') then
+       'warning_under_review', 'warning_closed', 'appeal_needs_response', 'appeal_under_review',
+       'won', 'lost', 'prevented') then
     raise exception 'unknown_dispute_status %', p_status using errcode = '22023';
   end if;
   select * into v_order from public.orders where stripe_payment_intent_id = p_payment_intent_id for update;
@@ -1412,10 +1420,11 @@ begin
   end if;
   update public.orders set stripe_dispute_id = p_dispute_id, dispute_status = p_status where id = v_order.id;
 
-  if p_status in ('needs_response', 'under_review', 'warning_needs_response', 'warning_under_review') then
+  if p_status in ('needs_response', 'under_review', 'warning_needs_response', 'warning_under_review',
+                  'appeal_needs_response', 'appeal_under_review') then
     update public.enrollments set suspended_at = coalesce(suspended_at, now())
      where order_id = v_order.id and revoked_at is null;
-  elsif p_status in ('won', 'warning_closed') then
+  elsif p_status in ('won', 'warning_closed', 'prevented') then
     update public.enrollments set suspended_at = null
      where order_id = v_order.id;
   elsif p_status = 'lost' then
