@@ -113,8 +113,9 @@ async function main() {
       if (le || !lesson) throw le;
       ids.push(lesson.id);
       if (l.prompts?.length) {
-        await db.from("reflection_questions").delete().eq("lesson_id", lesson.id);
-        await db.from("reflection_questions").insert(l.prompts.map((prompt, k) => ({ lesson_id: lesson.id, prompt, position: k + 1 })));
+        // Answered prompts can't be deleted (FK restrict), so only add them once.
+        const { count } = await db.from("reflection_questions").select("id", { count: "exact", head: true }).eq("lesson_id", lesson.id);
+        if (!count) await db.from("reflection_questions").insert(l.prompts.map((prompt, k) => ({ lesson_id: lesson.id, prompt, position: k + 1 })));
       }
     }
     lessonIds[c.slug] = ids;
