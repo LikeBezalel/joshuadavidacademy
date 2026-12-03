@@ -171,3 +171,34 @@
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* ---------- Showcase (homepage carousel + course stage) ---------- */
+
+/* Proportional corners, so a cover keeps its shape at any size (and while scaling). */
+.book-corners { border-radius: 1.2% 3.2% 3.2% 1.2% / 0.8% 2.1% 2.1% 0.8%; }
+.book-corners-back { border-radius: 3.2% 1.2% 1.2% 3.2% / 2.1% 0.8% 0.8% 2.1%; }
+.book3d { --bt: calc(var(--bw) * 0.075); }
+
+/* Colours that follow the stage (cream on the homepage, the course's own colour on a course).
+   Registered so they can transition; values are oklab() so they blend in Oklab. */
+@property --st-bg { syntax: "<color>"; inherits: true; initial-value: #f3f0e8; }
+@property --st-text { syntax: "<color>"; inherits: true; initial-value: #141311; }
+@property --st-muted { syntax: "<color>"; inherits: true; initial-value: #5e5a52; }
+@property --st-line { syntax: "<color>"; inherits: true; initial-value: rgb(20 19 17 / 0.2); }
+@property --st-chip { syntax: "<color>"; inherits: true; initial-value: rgb(20 19 17 / 0.06); }
+@property --st-solid { syntax: "<color>"; inherits: true; initial-value: #141311; }
+@property --st-solid-text { syntax: "<color>"; inherits: true; initial-value: #f3f0e8; }
+.stage {
+  background-color: var(--st-bg);
+  color: var(--st-text);
+  --st-t: 0.95s cubic-bezier(0.65, 0, 0.35, 1) 0.12s;
+  transition: --st-bg var(--st-t), --st-text var(--st-t), --st-muted var(--st-t), --st-line var(--st-t), --st-chip var(--st-t), --st-solid var(--st-t), --st-solid-text var(--st-t);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage { --st-t: 0.3s ease; }
+}
+.st-muted { color: var(--st-muted); }
+.st-chip { background-color: var(--st-chip); }
+.st-line { border-color: var(--st-line); }
+.st-solid { background-color: var(--st-solid); color: var(--st-solid-text); }
+.stage :focus-visible { outline-color: var(--st-text); }

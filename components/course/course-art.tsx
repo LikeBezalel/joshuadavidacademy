@@ -11,9 +11,12 @@ export type CourseArtProps = {
   imageUrl?: string | null;
   /** Show the typeset title on the art (books, cards). */
   showTitle?: boolean;
-  titleSize?: "sm" | "md" | "lg" | "xl";
+  /** "fit" scales the title with the cover's own width (a container query), so a cover keeps its look at any size. */
+  titleSize?: "sm" | "md" | "lg" | "xl" | "fit";
   className?: string;
   priority?: boolean;
+  /** Responsive image hint for uploaded covers. */
+  sizes?: string;
 };
 
 const titleSizes = {
@@ -21,13 +24,14 @@ const titleSizes = {
   md: "text-[clamp(1.4rem,3.2vw,2rem)] leading-[0.98]",
   lg: "text-[clamp(2rem,5vw,3.25rem)] leading-[0.95]",
   xl: "text-[clamp(2.6rem,7vw,4.75rem)] leading-[0.92]",
+  fit: "text-[13cqw] leading-[0.95]",
 };
 
 /**
  * Course artwork. Generated art (gradient sky + layered hills + typeset title)
  * unless an uploaded cover exists. Decorative: the title is also in the page.
  */
-export function CourseArt({ title, slug, theme, imageUrl, showTitle = true, titleSize = "md", className = "", priority }: CourseArtProps) {
+export function CourseArt({ title, slug, theme, imageUrl, showTitle = true, titleSize = "md", className = "", priority, sizes = "(max-width: 768px) 80vw, 480px" }: CourseArtProps) {
   const { sunX, sunY, ridges } = landscape(slug || title);
   // Unique per instance: the same course can appear twice on a page (e.g. phone
   // and desktop layouts), and gradient ids resolve to the first match, which
@@ -35,9 +39,9 @@ export function CourseArt({ title, slug, theme, imageUrl, showTitle = true, titl
   const id = `art-${useId().replace(/[^a-z0-9-]/gi, "")}`;
   return (
     // Positioned "relative" unless the caller places it (absolute/fixed) as a backdrop.
-    <div className={`cover-${theme} ${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} isolate overflow-hidden ${className}`} aria-hidden="true">
+    <div className={`cover-${theme} ${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} isolate overflow-hidden ${titleSize === "fit" ? "[container-type:inline-size]" : ""} ${className}`} aria-hidden="true">
       {imageUrl ? (
-        <Image src={imageUrl} alt="" fill sizes="(max-width: 768px) 80vw, 480px" className="object-cover" priority={priority} />
+        <Image src={imageUrl} alt="" fill sizes={sizes} className="object-cover" priority={priority} />
       ) : (
         <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
           <defs>

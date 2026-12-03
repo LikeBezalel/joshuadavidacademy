@@ -5,13 +5,25 @@ import { usePathname } from "next/navigation";
 import { HeadphonesIcon, HomeIcon, LibraryIcon, SearchIcon, UserIcon } from "@/components/ui/icons";
 import { Wordmark } from "@/components/ui/wordmark";
 
+/** A fan of covers: the course showcase on the homepage. */
+function CoursesIcon({ className = "size-6" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <rect x="8.5" y="4" width="7" height="11" rx="1.2" />
+      <path d="M6.2 7.2 3.8 8l2.9 9.6 5.3-1.6M17.8 7.2l2.4.8-2.9 9.6-5.3-1.6" />
+    </svg>
+  );
+}
+
 const tabs = [
   { href: "/home", label: "Home", Icon: HomeIcon },
+  { href: "/", label: "Courses", Icon: CoursesIcon },
   { href: "/library", label: "Library", Icon: LibraryIcon },
   { href: "/listen", label: "Listen", Icon: HeadphonesIcon },
 ] as const;
 
 function isActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -42,7 +54,7 @@ export function AppNav({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </header>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 print:hidden border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        <ul className="mx-auto grid max-w-md grid-cols-4">
+        <ul className="mx-auto grid max-w-lg grid-cols-5">
           {[...tabs, { href: "/account", label: "Profile", Icon: UserIcon }].map(({ href, label, Icon }) => {
             const active = isActive(pathname, href);
             return (

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/ui/wordmark";
 
-export function SiteFooter() {
+export function SiteFooter({ flush = false }: { flush?: boolean }) {
   const links = [
     ["/courses", "Courses"], ["/conference", "Conference"], ["/support", "Help & support"],
     ["/refunds", "Refund policy"], ["/terms", "Terms"], ["/privacy", "Privacy"],
   ] as const;
   return (
-    <footer className="mt-24 bg-panel text-on-panel">
+    <footer className={`${flush ? "" : "mt-24"} bg-panel text-on-panel`}>
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 sm:px-10 md:grid-cols-[1fr_auto]">
         <div>
           <Wordmark tone="paper" />
