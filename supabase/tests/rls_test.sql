@@ -709,4 +709,14 @@ select public._t((select status = 'sending' and attempts = 4 from public.email_o
                  '[EMAIL-01] a stale job under the cap is reclaimed');
 select public._t((select to_email from public.email_outbox where id = '60000000-0000-0000-0000-000000000003') = 'student4@example.com',
                  '[EMAIL-02] recipient address is re-read from the profile at send time');
+update public.email_outbox set provider_message_id = 'msg_bounce', status = 'sent' where id = '60000000-0000-0000-0000-000000000003';
+select public.record_email_delivery('msg_bounce', 'bounced');
+insert into public.email_outbox (id, kind, user_id, to_email, dedupe_key) values
+  ('60000000-0000-0000-0000-000000000004', 'study_reminder', :s4, 'student4@example.com', 'test:reminder-after-bounce'),
+  ('60000000-0000-0000-0000-000000000005', 'refund_processed', :s4, 'student4@example.com', 'test:transactional-after-bounce');
+select count(*) from public.claim_email_jobs(100);
+select public._t((select status = 'suppressed' and last_error = 'address_bounced_or_complained' from public.email_outbox where id = '60000000-0000-0000-0000-000000000004'),
+                 '[EMAIL-02] reminders/announcements skip an address that bounced');
+select public._t((select status = 'sending' from public.email_outbox where id = '60000000-0000-0000-0000-000000000005'),
+                 '[EMAIL-02] transactional email (receipt, refund) is still attempted');
 reset role;

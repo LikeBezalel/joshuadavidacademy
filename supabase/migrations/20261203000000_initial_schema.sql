@@ -1573,6 +1573,15 @@ begin
      and ((o.kind = 'announcement' and not exists (select 1 from public.profiles p where p.id = o.user_id and p.marketing_opt_in))
        or (o.kind = 'study_reminder' and not exists (select 1 from public.profiles p where p.id = o.user_id and p.reminder_emails)));
 
+  -- Optional mail never goes to an address that bounced or marked us as spam
+  -- (protects the domain's reputation, so sign-in codes keep landing).
+  update public.email_outbox o
+     set status = 'suppressed', last_error = 'address_bounced_or_complained'
+   where o.status = 'queued' and o.kind in ('announcement', 'study_reminder')
+     and exists (select 1 from public.email_outbox b
+                  where b.to_email = coalesce((select p.email from public.profiles p where p.id = o.user_id), o.to_email)
+                    and b.delivery_status in ('bounced', 'complained'));
+
   return query
   update public.email_outbox o
      set status = 'sending', attempts = o.attempts + 1, locked_until = now() + interval '2 minutes',
