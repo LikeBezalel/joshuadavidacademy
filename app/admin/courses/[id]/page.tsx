@@ -37,12 +37,12 @@ export default async function AdminCourse({ params }: { params: Promise<{ id: st
           {students ?? 0} students enrolled
         </span>
       </AdminHeader>
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <div className="grid gap-6 self-start">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 self-start">
           <LessonManager courseId={c.id} lessons={ls} />
           <CourseDetails course={course} />
         </div>
-        <div className="grid gap-6 self-start">
+        <div className="grid grid-cols-1 gap-6 self-start">
           <StatusControls course={course} publishedLessons={ls.filter((l) => l.published).length} />
           <CoverUpload course={course} />
         </div>

@@ -35,4 +35,10 @@ setup("reset demo student questions", async () => {
     await db.from("email_outbox").delete().like("dedupe_key", "question:%");
     await db.from("questions").delete().in("id", ids);
   }
+  // Accounts created by the "grant access by email" test.
+  const { data: temp } = await db.from("profiles").select("id").like("email", "e2e-grant-%@example.com");
+  for (const t of temp ?? []) {
+    await db.from("enrollments").delete().eq("user_id", t.id);
+    await db.auth.admin.deleteUser(t.id);
+  }
 });

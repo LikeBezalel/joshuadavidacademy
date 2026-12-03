@@ -61,13 +61,13 @@ export default async function AdminLesson({ params }: { params: Promise<{ id: st
           {l.is_free_preview && <StatusPill tone="gold">Free preview</StatusPill>}
         </span>
       </AdminHeader>
-      <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
-        <div className="grid gap-6 self-start">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 self-start">
           <VideoPanel lesson={lesson} />
           <AudioPanel lesson={lesson} />
           <TranscriptPanel lesson={lesson} />
         </div>
-        <div className="grid gap-6 self-start">
+        <div className="grid grid-cols-1 gap-6 self-start">
           <LessonDetails lesson={lesson} />
           <ResourcesPanel lesson={lesson} />
           <PromptsPanel lesson={lesson} />

@@ -15,7 +15,7 @@ export function AdminHeader({ title, eyebrow, actions, children }: { title: stri
 
 export function Panel({ title, children, actions, id }: { title?: string; children: ReactNode; actions?: ReactNode; id?: string }) {
   return (
-    <section aria-labelledby={title && id ? id : undefined} className="card p-5 sm:p-7">
+    <section aria-labelledby={title && id ? id : undefined} className="card min-w-0 p-5 sm:p-7">
       {(title || actions) && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 id={id} className="text-[1.5rem] font-extrabold">{title}</h2>}
