@@ -2,6 +2,7 @@ import "server-only";
 import type { Json } from "@/lib/database.types";
 import { AuthError, requireAdminForAction, type SessionUser } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/observability";
 
 export type AdminResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -24,7 +25,7 @@ export async function adminAction<T>(
   try {
     return await fn({ actor, db: adminClient() });
   } catch (e) {
-    console.error("[admin action]", e);
+    reportError("admin action", e);
     return { ok: false, error: "Something went wrong. Please try again." };
   }
 }

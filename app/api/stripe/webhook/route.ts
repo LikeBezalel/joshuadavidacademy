@@ -3,6 +3,7 @@ import { kickOutbox } from "@/lib/email/kick";
 import { handleEvent, RetryLater, stripeReads } from "@/lib/payments/webhook";
 import { accountId, keyLivemode, stripe, stripeConfigured } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
+import { reportError } from "@/lib/observability";
 
 // Raw body + Node crypto for signature verification.
 export const runtime = "nodejs";
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     if (outcome === "unpaid" && event.type === "checkout.session.async_payment_failed") console.warn("[stripe] async payment failed", event.id);
     return Response.json({ received: true, outcome });
   } catch (e) {
-    console.error("[stripe webhook]", event.type, event.id, e instanceof RetryLater ? e.message : e);
+    reportError("stripe webhook", e, { type: event.type, event: event.id, retry_later: e instanceof RetryLater });
     return new Response("retry", { status: 500 });
   }
 }

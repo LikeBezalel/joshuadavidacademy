@@ -8,6 +8,7 @@ import { bunnyConfigured, deleteVideo } from "@/lib/bunny";
 import { ensureCatalog, syncProductDetails } from "@/lib/payments/catalog";
 import { MIN_PRICE_CENTS, stripeConfigured } from "@/lib/stripe";
 import { slugify } from "@/lib/slug";
+import { reportError } from "@/lib/observability";
 
 const THEMES = ["gold", "rose", "sage", "olive", "dusk"] as const;
 
@@ -60,7 +61,7 @@ export async function updateCourse(input: z.input<typeof CourseFields>): Promise
         if (before?.price_cents !== price_cents) await ensureCatalog(db, id);
         else if (before?.title !== rest.title) await syncProductDetails(db, id);
       } catch (e) {
-        console.error("[stripe catalog]", e);
+        reportError("stripe catalog", e);
         return { ok: false, error: "Saved, but Stripe couldn't be updated. Checkout will retry automatically; you can also save again." };
       }
     }
@@ -81,7 +82,7 @@ export async function setCourseStatus(id: string, status: "draft" | "published" 
         try {
           await ensureCatalog(db, id);
         } catch (e) {
-          console.error("[stripe catalog]", e);
+          reportError("stripe catalog", e);
           return { ok: false, error: "Couldn't set up the price in Stripe. Please try again." };
         }
       }

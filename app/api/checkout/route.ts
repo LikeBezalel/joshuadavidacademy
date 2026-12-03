@@ -5,6 +5,7 @@ import { sameOrigin } from "@/lib/same-origin";
 import { stripeConfigured } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { reportError } from "@/lib/observability";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     const r = await startCheckout(db, profile, courseId.data);
     return r.kind === "redirect" ? NextResponse.redirect(r.url, 303) : back(r.kind);
   } catch (e) {
-    console.error("[checkout]", e);
+    reportError("checkout", e);
     return back("error");
   }
 }

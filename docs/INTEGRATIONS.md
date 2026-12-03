@@ -149,3 +149,28 @@ immediately via `after()`.
 | Subsetting bug | `embedFont(bytes, { subset: true })` **drops most glyphs** from the Inter Tight static instances (rendered "Cert   te C   et"). Atkinson subsets correctly. Fix: Inter Tight is embedded whole, after trimming the font files themselves with fontTools to Latin, Latin Extended, Vietnamese, Greek, Cyrillic and punctuation (PDF ≈ 190 KB). | same | Tested (rendered to PNG and inspected) |
 | Script coverage | Names in other scripts (e.g. Korean, Arabic) have no glyphs in these fonts. The HTML certificate (browser font fallback) is always correct; `unsupported()` reports missing characters. | — | Known limit; revisit if the ministry serves such students |
 | Deployment | Fonts are read from disk at runtime; `outputFileTracingIncludes` adds `lib/certificate/fonts/**` to the `/certificates/*/pdf` trace. | `next.config.ts` | Verified in `next build` output (`route.js.nft.json`) |
+
+## Sentry (verified 2026-12-03)
+
+`@sentry/nextjs` **11.14.0** (pinned; released 2026-11-17, peer range includes Next 16).
+Sources: docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup,
+/configuration/build, /configuration/options, /session-replay/privacy, and the
+SDK's own type definitions.
+
+| Topic | What the docs / SDK say | Used in | Status |
+| - | - | - | - |
+| Files (App Router, Turbopack) | `instrumentation-client.ts` (exports `onRouterTransitionStart = captureRouterTransitionStart`), `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation.ts` (`register()` imports by `NEXT_RUNTIME`; `onRequestError = captureRequestError`, Next 15+), `app/global-error.tsx` | repo root, `app/global-error.tsx` | Verified |
+| **Default data collection (v11)** | `dataCollection` defaults to **collecting** user info, cookies, request/response headers, HTTP bodies and query parameters (`sendDefaultPii` is deprecated). | `lib/sentry-options.ts` turns every one off and `beforeSend` strips request data, cookies, headers, query strings, user and console/input breadcrumbs | Verified (types) + **live-tested**: a production build sending to a local capture server; the event had no query, cookie, header, user, IP or email |
+| Session Replay | Opt-in (`replayIntegration`), masks text/inputs/media by default | **Not enabled**: students' screens are never recorded | Verified |
+| Tracing | `tracesSampleRate` | `0`: errors only (URLs carry search queries; also saves quota) | Design |
+| Source maps | Uploaded automatically during a production build **only if an auth token is detected**; `deleteSourcemapsAfterUpload` keeps them off the public site. `tunnelRoute` is deprecated. | `next.config.ts` `withSentryConfig` | Verified (SDK types) |
+| Caught errors | Errors we catch (webhooks, crons, admin actions, checkout, outbox) never reach `onRequestError` | `lib/observability.ts` `reportError()` (ids only as context) | Design |
+
+**Sentry account setup:** create a Next.js project; set `NEXT_PUBLIC_SENTRY_DSN`
+(not secret) in Vercel for Production (and Preview if wanted), plus
+`SENTRY_ORG`, `SENTRY_PROJECT` and the secret `SENTRY_AUTH_TOKEN` for source
+maps. Alert rule: any new issue, and any event tagged `where:stripe webhook`,
+to the owner's phone (Sentry mobile app or email→SMS) before Dec 27. Free
+(Developer) tier is the plan (PLAN §9); confirm its current quota when
+creating the account. After setup, trigger a test error on staging and check
+the event in Sentry shows no cookies, headers or request bodies.
