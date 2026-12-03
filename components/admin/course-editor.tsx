@@ -47,7 +47,7 @@ export function CourseDetails({ course }: { course: EditorCourse }) {
           <textarea id="c-desc" className={`${field} min-h-40 py-3`} value={v.description} maxLength={10000} onChange={(e) => set("description", e.target.value)} />
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Price (USD)" htmlFor="c-price" hint="One-time purchase, lifetime access. 0 = free.">
+          <Field label="Price (USD)" htmlFor="c-price" hint="One-time purchase, lifetime access. At least $1 to publish.">
             <input id="c-price" className={field} inputMode="decimal" value={v.price} required onChange={(e) => set("price", e.target.value)} />
           </Field>
           <div className="flex items-end">

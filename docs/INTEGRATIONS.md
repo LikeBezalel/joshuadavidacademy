@@ -44,3 +44,46 @@ to `https://<site>/api/webhooks/bunny`; Player tab: autoplay off.
 
 Sources: supabase.com/docs/guides/storage/uploads/resumable-uploads,
 /standard-uploads; github.com/supabase/supabase examples/storage/resumable-upload-signed-uppy.
+
+## Stripe (verified 2026-12-03)
+
+SDK `stripe` 23.2.0 pins API version **2026-11-18.endive**. "Validated" below =
+our real request code was run against the official `stripe/stripe-mock`
+image (validates requests against Stripe's OpenAPI spec for that version):
+`tests/integration/stripe-requests.test.ts`.
+
+| Topic | What the docs say | Used in | Status |
+| - | - | - | - |
+| Card-only Checkout | **`payment_method_types` no longer exists on Checkout Session create** in this API version; use `allowed_payment_method_types: ['card']` (a filter on the dynamically eligible methods). stripe-mock rejects `payment_method_types`. Apple Pay / Google Pay are card wallets. | `lib/payments/checkout.ts` | Verified + validated (this corrects PLAN §4.3, which named the old parameter) |
+| Session create params | `mode`, `line_items`, `client_reference_id` (≤200 chars), `metadata`, `customer_email`, `allow_promotion_codes`, `expires_at` (**30 min–24 h** after creation), `success_url` with `{CHECKOUT_SESSION_ID}`, `cancel_url`, `payment_intent_data.metadata` | checkout | Verified + validated |
+| Idempotency | v1 POSTs accept keys ≤255 chars; the saved response (even a 500) is replayed; keys pruned after ≥24 h; **parameters must match** or Stripe errors; concurrent-conflict and validation failures aren't saved and can be retried; **don't put personal identifiers in keys**. | checkout key = SHA-256 of user+course+price+10-min window; `expires_at` derived from the window | Verified + validated |
+| Fulfilment | Retrieve the session with `line_items` expanded; fulfil when `payment_status` ≠ `unpaid` (`paid` / `no_payment_required`); fulfilment may run multiple times **concurrently** for one session; handle `checkout.session.async_payment_succeeded`/`_failed`. Stripe also suggests fulfilling from the landing page — **not done**: by our rule only webhooks (and reconciliation) grant access; the success page only polls. Checkout waits up to 10 s for the `checkout.session.completed` webhook before redirecting. | `lib/payments/webhook.ts`, success page | Verified |
+| Adaptive Pricing | Session and PaymentIntent amounts/currency stay in the **integration currency**; the customer's local currency is in `presentment_details`. So the price-mismatch check is unaffected. | webhook mismatch check | Verified |
+| Event payloads | `charge.refunded` → Charge; **`charge.refund.updated`, `refund.updated`, `refund.failed` → Refund** (resolve via `refund.charge`); `charge.dispute.*` → Dispute. | `handleEvent` | Verified |
+| Dispute statuses | `warning_needs_response`, `warning_under_review`, `warning_closed`, `needs_response`, `under_review`, `appeal_needs_response`, `appeal_under_review`, `won`, `lost`, `prevented` — matches `apply_dispute_state` | DB | Verified |
+| Webhook signature | `stripe.webhooks.constructEvent(rawBody, Stripe-Signature, endpointSecret)` on the raw text body | `app/api/stripe/webhook/route.ts` | Verified (SDK) |
+| Other payments on the account | Not from docs — design choice: academy sessions and PaymentIntents carry `metadata.course_id`; events without it (e.g. donations) are acknowledged and ignored instead of retried for 3 days. | webhook, reconcile | Design |
+
+Sources: docs.stripe.com/checkout/fulfillment?ui=full-page,
+/api/checkout/sessions/create, /api/checkout/sessions/object,
+/api/idempotent_requests, /api/disputes/object, /api/events/types,
+/payments/currencies/localize-prices/adaptive-pricing.
+
+**Stripe account setup** (ministry account, per mode): webhook endpoint
+`https://<site>/api/stripe/webhook` subscribed to exactly
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `charge.refunded`,
+`charge.refund.updated`, `refund.updated`, `refund.failed`,
+`charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`;
+turn **off** Stripe's automatic customer receipts (we send one combined
+receipt, Q8); create promotion codes in the Dashboard; set the statement
+descriptor.
+
+## Vercel Cron (verified 2026-12-03)
+
+| Topic | What the docs say | Used in | Status |
+| - | - | - | - |
+| Auth | Set `CRON_SECRET` (≥16 random letters/digits); Vercel sends `Authorization: Bearer <CRON_SECRET>`. | `lib/cron-auth.ts` | Verified |
+| Schedules | `vercel.json` `crons: [{path, schedule}]`, UTC. **Hobby: once per day only; Pro: per minute.** Crons run only on **production** deployments, not previews. | `vercel.json` (`*/15 * * * *` reconcile) | Verified — needs Vercel Pro (already in the approved budget); staging (preview) won't run crons |
+
+Sources: vercel.com/docs/cron-jobs/manage-cron-jobs, /cron-jobs/usage-and-pricing, /cron-jobs/quickstart.

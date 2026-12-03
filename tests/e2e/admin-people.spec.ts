@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ storageState: "tests/e2e/.auth/admin.json" });
 
-const PAGES = ["/admin", "/admin/courses", "/admin/questions", "/admin/students", "/admin/administrators", "/admin/audit"];
+const PAGES = ["/admin", "/admin/courses", "/admin/questions", "/admin/students", "/admin/orders", "/admin/administrators", "/admin/audit"];
 
 test("every admin page renders without horizontal scroll", async ({ page }) => {
   for (const path of PAGES) {

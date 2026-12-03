@@ -90,7 +90,7 @@
 - The Checkout Session is created with a Stripe **idempotency key** derived from user, course, price and a 10-minute window, so a double tap reuses one session.
   - Stripe errors if a repeated key comes with different parameters. So `expires_at` is derived from the window, not from "now": **end of window + 31 min**. That is identical within the window, and always at least Stripe's 30-minute minimum.
   - On an idempotency or conflict error, wait 1 s and retry once.
-- **Cards only:** `payment_method_types: ['card']`. Apple Pay and Google Pay come through card wallets. This keeps out slow or async methods with different dispute rules.
+- **Cards only:** `allowed_payment_method_types: ['card']` (the old `payment_method_types` parameter no longer exists). Apple Pay and Google Pay come through card wallets. This keeps out slow or async methods with different dispute rules.
 - `client_reference_id` and `metadata` carry the user ID and course ID.
 - **The webhook never refuses a paid session.** The identity check is `metadata.course_id` + the course's Stripe **Product** ID; the Product is never replaced. If the Price, amount or currency doesn't match the catalog (for example, the price changed while the session was open), the order is fulfilled **and** flagged `needs_review='price_mismatch'`.
 
@@ -184,7 +184,7 @@ The UI is adapted from the b2b-babysitting app's tested code sign-in: resend coo
 - `mode: 'payment'`, `line_items: [{ price, quantity: 1 }]`
 - `client_reference_id: userId`, `metadata: { user_id, course_id }`
 - `customer_email` from the profile, `allow_promotion_codes: true`
-- `payment_method_types: ['card']` (Apple Pay and Google Pay are card wallets)
+- `allowed_payment_method_types: ['card']` (Apple Pay and Google Pay are card wallets). *Corrected at build time: `payment_method_types` was removed from this API version — see INTEGRATIONS.md.*
 - `expires_at` = end of the idempotency window + 31 min (§3.2)
 - `success_url` with `?session_id={CHECKOUT_SESSION_ID}`, and `cancel_url`
 - the idempotency key from §3.2, with one retry after 1 s on an idempotency or conflict error

@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminAction, audit, dbMessage, type AdminResult } from "@/lib/admin";
 import { bunnyConfigured, deleteVideo } from "@/lib/bunny";
+import { ensureCatalog, syncProductDetails } from "@/lib/payments/catalog";
+import { MIN_PRICE_CENTS, stripeConfigured } from "@/lib/stripe";
 import { slugify } from "@/lib/slug";
 
 const THEMES = ["gold", "rose", "sage", "olive", "dusk"] as const;
@@ -47,9 +49,21 @@ export async function updateCourse(input: z.input<typeof CourseFields>): Promise
   return adminAction(async ({ actor, db }) => {
     const { data: before } = await db.from("courses").select("price_cents, slug, title").eq("id", id).single();
     const price_cents = Math.round(Number(price) * 100);
+    const { data: cur } = await db.from("courses").select("status").eq("id", id).single();
+    if (cur?.status === "published" && price_cents < MIN_PRICE_CENTS) return { ok: false, error: "A published course needs a price of at least $1." };
     const { error } = await db.from("courses").update({ ...rest, subtitle: rest.subtitle || null, description: rest.description || null, price_cents }).eq("id", id);
     if (error) return { ok: false, error: dbMessage(error) };
     await audit(db, actor, "course.update", "course", id, { ...rest, price_cents, previous_price_cents: before?.price_cents });
+    // Keep Stripe in step (new Price on a price change; name on a title change). Checkout re-checks too.
+    if (stripeConfigured() && cur?.status === "published") {
+      try {
+        if (before?.price_cents !== price_cents) await ensureCatalog(db, id);
+        else if (before?.title !== rest.title) await syncProductDetails(db, id);
+      } catch (e) {
+        console.error("[stripe catalog]", e);
+        return { ok: false, error: "Saved, but Stripe couldn't be updated. Checkout will retry automatically; you can also save again." };
+      }
+    }
     revalidatePath(`/admin/courses/${id}`);
     return { ok: true };
   });
@@ -61,6 +75,16 @@ export async function setCourseStatus(id: string, status: "draft" | "published" 
     if (status === "published") {
       const { count } = await db.from("lessons").select("id", { count: "exact", head: true }).eq("course_id", id).eq("published", true);
       if (!count) return { ok: false, error: "Publish at least one lesson before publishing the course." };
+      const { data: c } = await db.from("courses").select("price_cents").eq("id", id).single();
+      if ((c?.price_cents ?? 0) < MIN_PRICE_CENTS) return { ok: false, error: "Set a price of at least $1 before publishing. To give a course for free, publish it with a price and grant access from Students." };
+      if (stripeConfigured()) {
+        try {
+          await ensureCatalog(db, id);
+        } catch (e) {
+          console.error("[stripe catalog]", e);
+          return { ok: false, error: "Couldn't set up the price in Stripe. Please try again." };
+        }
+      }
     }
     const now = new Date().toISOString();
     const patch =
