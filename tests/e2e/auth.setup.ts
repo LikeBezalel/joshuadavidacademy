@@ -1,4 +1,5 @@
 import { test as setup } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 import { signIn } from "./helpers";
 
 /**
@@ -11,3 +12,27 @@ for (const [role, email] of [["student", "student@example.com"], ["admin", "admi
     await page.context().storageState({ path: `tests/e2e/.auth/${role}.json` });
   });
 }
+
+/**
+ * Clears the demo student's questions so the database rate limit (5/hour)
+ * doesn't trip on repeated runs. Local stack only.
+ */
+setup("reset demo student questions", async () => {
+  try {
+    process.loadEnvFile(".env.local");
+  } catch {
+    /* env may come from the shell */
+  }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const key = process.env.SUPABASE_SECRET_KEY;
+  setup.skip(!key || !/^https?:\/\/(127\.0\.0\.1|localhost)/.test(url), "local stack only");
+  const db = createClient(url, key!, { auth: { persistSession: false } });
+  const { data: p } = await db.from("profiles").select("id").eq("email", "student@example.com").single();
+  const { data: qs } = await db.from("questions").select("id").eq("user_id", p!.id);
+  const ids = (qs ?? []).map((q) => q.id);
+  if (ids.length) {
+    await db.from("answers").delete().in("question_id", ids);
+    await db.from("email_outbox").delete().like("dedupe_key", "question:%");
+    await db.from("questions").delete().in("id", ids);
+  }
+});

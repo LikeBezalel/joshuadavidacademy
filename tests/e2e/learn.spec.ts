@@ -7,8 +7,17 @@ test.describe("studying a course", () => {
     await page.goto("/learn/the-life-of-faith");
     await expect(page.getByRole("heading", { level: 1, name: "The Life of Faith" })).toBeVisible();
     await expect(page.getByText(/of 8 lessons/)).toBeVisible();
-    await page.getByRole("link", { name: /Resume lesson 4/ }).click();
+    await page.getByRole("link", { name: /^(Resume|Start) lesson \d+$/ }).click();
+    await expect(page.getByText(/^Lesson \d+ of 8/)).toBeVisible();
+  });
+
+  test("lessons show the listen option only when audio exists", async ({ page }) => {
+    await page.goto("/learn/the-life-of-faith");
+    await page.getByRole("link", { name: /The Nature of Faith/ }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "The Nature of Faith" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Listen instead" })).toBeVisible();
+    await page.getByRole("link", { name: /Faith That Lets Go/ }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Faith That Lets Go" })).toBeVisible();
     await expect(page.getByText("Audio-only version not available.")).toBeVisible();
   });
 

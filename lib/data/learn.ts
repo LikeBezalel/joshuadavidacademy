@@ -156,3 +156,33 @@ export async function getLessonExtras(lessonId: string, userId: string): Promise
     reflections: (qs ?? []).map((q) => ({ id: q.id, prompt: q.prompt, response: byQ.get(q.id) ?? "" })),
   };
 }
+
+export type ListenLesson = {
+  lessonId: string;
+  number: number;
+  title: string;
+  durationSeconds: number | null;
+  positionSeconds: number;
+  completed: boolean;
+  audioUrl: string | null;
+};
+
+/** One lesson's listening data, for a student who may view it (else null). */
+export async function getListenLesson(slug: string, lessonId: string, userId: string): Promise<{ course: StudentCourse; lesson: ListenLesson } | null> {
+  const course = await getStudentCourse(slug, userId);
+  const row = course?.lessons.find((l) => l.id === lessonId);
+  if (!course || !row || !(await canViewLesson(userId, row.id))) return null;
+  const media = await getLessonMedia(row.id, { durationSeconds: row.durationSeconds });
+  return {
+    course,
+    lesson: {
+      lessonId: row.id,
+      number: row.number,
+      title: row.title,
+      durationSeconds: media.audio?.durationSeconds ?? row.durationSeconds,
+      positionSeconds: row.completed ? 0 : row.positionSeconds,
+      completed: row.completed,
+      audioUrl: media.audio?.url ?? null,
+    },
+  };
+}

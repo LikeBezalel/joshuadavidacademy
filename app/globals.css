@@ -116,3 +116,39 @@
 .cover-sage  { --sky-a: #eef0e4; --sky-b: #c9cfae; --sky-c: #8c9472; --hill-a: #a9b38c; --hill-b: #6f7a55; --hill-c: #46503a; --ink-on: #151a10; }
 .cover-olive { --sky-a: #f1eedc; --sky-b: #d4cc95; --sky-c: #8d8a4b; --hill-a: #9fa064; --hill-b: #6a6d3c; --hill-c: #3f4325; --ink-on: #16170c; }
 .cover-dusk  { --sky-a: #ece4e6; --sky-b: #c7aeb3; --sky-c: #6f5a67; --hill-a: #8e7480; --hill-b: #5d4855; --hill-c: #332631; --ink-on: #fbfaf6; }
+
+/* Turntable progress bar: thick rounded track, filled to --pct, white thumb. */
+.turntable-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2.75rem; /* 44px touch target */
+  background: transparent;
+  cursor: pointer;
+}
+.turntable-range::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, currentColor var(--pct, 0%), rgb(0 0 0 / 0.18) var(--pct, 0%));
+}
+.turntable-range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, currentColor var(--pct, 0%), rgb(0 0 0 / 0.18) var(--pct, 0%));
+}
+.turntable-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -0.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--color-paper);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
+.turntable-range::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-paper);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}

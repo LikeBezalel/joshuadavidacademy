@@ -9,6 +9,8 @@
  *
  * Never run against production: it creates example.com accounts.
  */
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
 
@@ -144,7 +146,39 @@ async function main() {
   const { error: pe } = await db.from("lesson_progress").upsert(progress, { onConflict: "user_id,lesson_id" });
   if (pe) throw pe;
 
+  // Demo audio for The Life of Faith lessons 3–5 (others show "Audio-only version not available.").
+  // Generated locally with ffmpeg (a soft drone) at each lesson's length; skipped without ffmpeg.
+  const faithCourse = courses.find((c) => c.slug === "the-life-of-faith")!;
+  let audioCount = 0;
+  for (const n of [3, 4, 5]) {
+    const secs = faithCourse.lessons[n - 1]!.minutes * 60;
+    const file = demoAudio(secs);
+    if (!file) break;
+    const lessonId = faith[n - 1]!;
+    const path = `${lessonId}/demo.m4a`;
+    const { error: ue } = await db.storage.from("lesson-audio").upload(path, readFileSync(file), { contentType: "audio/mp4", upsert: true });
+    if (ue) throw ue;
+    const { error: me } = await db.from("lesson_media").upsert({ lesson_id: lessonId, audio_path: path, audio_duration_seconds: secs }, { onConflict: "lesson_id" });
+    if (me) throw me;
+    audioCount += 1;
+  }
+
+  console.log(`Demo audio: ${audioCount ? `${audioCount} lessons` : "skipped (ffmpeg not found)"}.`);
   console.log(`Seeded ${courses.length} courses, admin@example.com (admin), student@example.com (3 enrollments).`);
+}
+
+function demoAudio(seconds: number): string | null {
+  const dir = "supabase/.temp/demo-audio";
+  const file = `${dir}/drone-${seconds}.m4a`;
+  if (existsSync(file)) return file;
+  try {
+    mkdirSync(dir, { recursive: true });
+    const expr = "0.07*sin(2*PI*220*t)*(0.6+0.4*sin(2*PI*0.07*t))+0.045*sin(2*PI*277.18*t)*(0.6+0.4*sin(2*PI*0.05*t+1))+0.035*sin(2*PI*329.63*t)";
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `aevalsrc=${expr}:s=22050:d=${seconds}`, "-ac", "1", "-c:a", "aac", "-b:a", "32k", file], { stdio: "inherit" });
+    return file;
+  } catch {
+    return null;
+  }
 }
 
 main().catch((e) => {

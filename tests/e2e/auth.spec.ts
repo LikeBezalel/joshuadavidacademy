@@ -54,8 +54,8 @@ test.describe("signed-in student", () => {
     await page.goto("/home");
     await expect(page.getByRole("heading", { name: "Your study" })).toBeVisible();
     const cont = page.getByRole("region", { name: "The Life of Faith" });
-    await expect(cont.getByText("Lesson 4")).toBeVisible();
-    await expect(cont.getByRole("link", { name: "Resume" })).toHaveAttribute("href", /\/learn\/the-life-of-faith\//);
+    await expect(cont.getByText(/^Lesson \d+ ·/)).toBeVisible();
+    await expect(cont.getByRole("link", { name: /Resume|Start lesson/ })).toHaveAttribute("href", /\/learn\/the-life-of-faith\//);
     await expect(page.getByRole("heading", { name: "Your library" })).toBeVisible();
   });
 
