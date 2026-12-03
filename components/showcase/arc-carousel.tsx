@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { animate, motion, useTransform, type MotionValue } from "motion/react";
+import { motion, useTransform, type MotionValue } from "motion/react";
 import { useRef } from "react";
 import { CoverFace, type CoverInfo } from "./cover-face";
 
@@ -33,9 +33,12 @@ type Props = {
   wraps: boolean;
   /** Snap to a card (wrapping takes the short way round). */
   onSelect: (i: number) => void;
+  /** Turn one step; returns the new centred index, or null at an end. */
+  onTurn: (dir: 1 | -1) => number | null;
+  /** A drag began (null) or ended and should settle on this position. */
+  onDrag: (target: number | null) => void;
   /** Open the centred course. */
   onOpen: (i: number) => void;
-  reduce: boolean;
 };
 
 /**
@@ -44,7 +47,7 @@ type Props = {
  * click a neighbour, or use the arrow keys. Each cover is a real link to its
  * course; only the centred one is in the tab order (roving tabindex).
  */
-export function ArcCarousel({ courses, pos, spread, fade, hiddenSlug, wraps, onSelect, onOpen, reduce }: Props) {
+export function ArcCarousel({ courses, pos, spread, fade, hiddenSlug, wraps, onSelect, onTurn, onOpen, onDrag }: Props) {
   const band = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; start: number; moved: boolean; samples: { t: number; x: number }[]; id: number } | null>(null);
   const n = courses.length;
@@ -71,6 +74,7 @@ export function ArcCarousel({ courses, pos, spread, fade, hiddenSlug, wraps, onS
         return;
       }
       d.moved = true;
+      onDrag(null);
       band.current?.setPointerCapture(e.pointerId);
     }
     let next = d.start - dx / spacing();
@@ -91,8 +95,7 @@ export function ArcCarousel({ courses, pos, spread, fade, hiddenSlug, wraps, onS
     const last = d.samples[d.samples.length - 1]!;
     const v = (last.x - first.x) / Math.max(16, last.t - first.t); // px per ms
     const projected = pos.get() - (v * 220) / spacing();
-    const target = clamp(Math.round(projected));
-    animate(pos, target, reduce ? { duration: 0 } : SNAP);
+    onDrag(clamp(Math.round(projected)));
     // Swallow the click that follows a drag.
     const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
     window.addEventListener("click", swallow, { capture: true, once: true });
@@ -147,10 +150,8 @@ export function ArcCarousel({ courses, pos, spread, fade, hiddenSlug, wraps, onS
             if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
               e.preventDefault();
               e.stopPropagation();
-              const target = Math.round(pos.get()) + (e.key === "ArrowRight" ? 1 : -1);
-              if (!wraps && (target < 0 || target > n - 1)) return;
-              const idx = ((target % n) + n) % n;
-              onSelect(idx);
+              const idx = onTurn(e.key === "ArrowRight" ? 1 : -1);
+              if (idx === null) return;
               // Keep focus on the centred card.
               requestAnimationFrame(() => band.current?.querySelector<HTMLElement>(`[data-index="${idx}"] a`)?.focus({ preventScroll: true }));
             }

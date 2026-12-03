@@ -542,7 +542,14 @@ Not reused: their browser-only session model, the domain code, the branding, and
 
 The approved Dec 3 mockup and the reference images are the direction: clean editorial typography, big numbers, restrained gradients, cream and dark surfaces, pill controls, rounded cards. The original "wood and leather study" concept is retired, per the final scope ("avoid excessive wood and leather").
 
-- **Navigation:** Home · Library · Listen · Profile. A pill bar with search on desktop. A labelled bottom tab bar on phones.
+- **Navigation:** Home · Courses · Library · Listen · Profile. A pill bar with search on desktop. A labelled bottom tab bar on phones. The public showcase has its own minimal header (Courses · Library · Listen, Sign in or Account) that takes on each course's colour.
+- **Showcase (Dec 3, `/` and `/courses/[slug]`):** one continuous experience in a shared layout (`app/(showcase)/layout.tsx`) with a persistent client stage (`components/showcase/stage.tsx`).
+  - *Homepage:* cream, "Modern study. / Timeless truth." around a fan of covers on a large arc (`arc-carousel.tsx`). Drag or swipe (velocity-projected, critically damped snap: no bounce), click a neighbour, or use the arrow keys; hover lifts a cover. The title, facts and Enroll / View course below follow the selection. From 3 courses the arc wraps; a cover crossing the seam opposite the centre fades. Only the centred cover is in the tab order. No autoplay.
+  - *Course:* full-screen signature colour, a CSS 3D book (`book-3d.tsx`: front, back, spine, page edges; cursor tilt on fine pointers), details left, price and "Read the back" right (the book turns past its spine), dots and the next-course preview below. Phones stack it vertically; swipe the book for next/previous, tap it to turn it.
+  - *Opening a course:* the centred cover is measured and the 3D book starts exactly there (FLIP), travels and turns into a book while the other covers leave along the curve, the headline fades, the background blends to the course colour (Oklab, via registered custom properties), then the details and the preview arrive. Back (button, browser, Escape) reverses it and lands the book on the same centred cover.
+  - *Between courses:* the book turns away and slides off; the preview cover expands into the new book (FLIP); colour, details and preview follow in sequence.
+  - *Routing:* the view follows the pathname, so direct links, refresh, new tabs, back/forward and no-script all work; the stage only animates ahead of the router when it started the navigation. Direct loads render at rest (no intro). Reduced motion: crossfades only.
+  - *Data:* one query for the catalog plus `has_course_access` per course for a signed-in visitor (the one access rule). New courses need only a cover, colour (or theme), title, description, price and lessons.
 - **Home ("Your study"):**
   - Continue-learning hero with a progress ring
   - "Lessons completed" and "Hours studied" tiles (`watched_seconds`)

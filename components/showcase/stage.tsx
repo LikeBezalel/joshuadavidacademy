@@ -83,6 +83,8 @@ export function Stage({ courses, signedIn, canBuy, children }: Props) {
   const busyUntil = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const previewFace = useRef<HTMLDivElement>(null);
+  // Hydrated: interactions are live (tests wait for this).
+  useEffect(() => root.current?.setAttribute("data-ready", ""), []);
 
   // Centred index follows the continuous position.
   useEffect(() => pos.on("change", (p) => setActive(norm(Math.round(p)))), [pos, n, wraps]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,10 +138,24 @@ export function Stage({ courses, signedIn, canBuy, children }: Props) {
 
   /* ---- Actions ---- */
 
+  // Where the carousel is heading, so quick repeated presses add up.
+  const aim = useRef<number | null>(null);
+  function glide(target: number) {
+    aim.current = target;
+    void animate(pos, target, reduce ? { duration: 0 } : SNAP).then(() => {
+      if (aim.current === target) aim.current = null;
+    });
+  }
   function select(i: number) {
-    const p = pos.get();
-    const target = wraps ? p + wrapOffset(i, p, n, true) : i;
-    animate(pos, target, reduce ? { duration: 0 } : SNAP);
+    const p = aim.current ?? pos.get();
+    glide(wraps ? p + wrapOffset(i, p, n, true) : i);
+  }
+  /** Turn one step; returns the newly centred index (or null at an end). */
+  function turn(dir: 1 | -1) {
+    const t = (aim.current ?? Math.round(pos.get())) + dir;
+    if (n < 2 || (!wraps && (t < 0 || t > n - 1))) return null;
+    glide(t);
+    return norm(t);
   }
   function open(i: number) {
     const c = courses[i];
@@ -248,11 +264,8 @@ export function Stage({ courses, signedIn, canBuy, children }: Props) {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable='true']")) return;
     const v = viewRef.current;
-    if (v.kind === "home" && n > 1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      const t = Math.round(pos.get()) + (e.key === "ArrowRight" ? 1 : -1);
-      if (!wraps && (t < 0 || t > n - 1)) return;
-      e.preventDefault();
-      select(norm(t));
+    if (v.kind === "home" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      if (turn(e.key === "ArrowRight" ? 1 : -1) !== null) e.preventDefault();
     } else if (v.kind === "course") {
       if (e.key === "ArrowRight") step(1);
       else if (e.key === "ArrowLeft") step(-1);
@@ -302,7 +315,9 @@ export function Stage({ courses, signedIn, canBuy, children }: Props) {
             reduce={reduce}
             canBuy={canBuy}
             onSelect={select}
+            onTurn={turn}
             onOpen={open}
+            onDrag={(t) => (t === null ? (aim.current = null) : glide(t))}
           />
           <AnimatePresence initial={false}>
             {current && (
@@ -395,10 +410,10 @@ function EnrollCta({ course, canBuy, fallback }: { course: StageCourse; canBuy: 
 
 /* ---------- Homepage: headline, arc, selected course ---------- */
 
-function HomeLayer({ courses, active, pos, spread, fade, hiddenSlug, wraps, shown, reduce, canBuy, onSelect, onOpen }: {
+function HomeLayer({ courses, active, pos, spread, fade, hiddenSlug, wraps, shown, reduce, canBuy, onSelect, onTurn, onOpen, onDrag }: {
   courses: StageCourse[]; active: number; pos: MotionValue<number>; spread: MotionValue<number>; fade: MotionValue<number>;
   hiddenSlug: string | null; wraps: boolean; shown: boolean; reduce: boolean; canBuy: boolean;
-  onSelect: (i: number) => void; onOpen: (i: number) => void;
+  onSelect: (i: number) => void; onTurn: (dir: 1 | -1) => number | null; onOpen: (i: number) => void; onDrag: (target: number | null) => void;
 }) {
   const c = courses[active];
   const text = (delayIn: number) => ({
@@ -419,7 +434,7 @@ function HomeLayer({ courses, active, pos, spread, fade, hiddenSlug, wraps, show
       {courses.length > 0 ? (
         <>
           <div className="relative mt-[clamp(1rem,3.5svh,2rem)] w-full">
-            <ArcCarousel courses={courses} pos={pos} spread={spread} fade={fade} hiddenSlug={hiddenSlug} wraps={wraps} onSelect={onSelect} onOpen={onOpen} reduce={reduce} />
+            <ArcCarousel courses={courses} pos={pos} spread={spread} fade={fade} hiddenSlug={hiddenSlug} wraps={wraps} onSelect={onSelect} onTurn={onTurn} onOpen={onOpen} onDrag={onDrag} />
           </div>
           <motion.p {...text(0.5)} aria-hidden="true" className="pointer-events-none relative z-10 mt-[clamp(0.75rem,3svh,1.75rem)] px-4 text-center text-[clamp(2.9rem,min(9.6vw,14svh),8.6rem)] leading-[0.92] font-extrabold tracking-[-0.06em]">
             Timeless truth.
