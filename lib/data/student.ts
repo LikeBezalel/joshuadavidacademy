@@ -87,28 +87,41 @@ export type ContinueItem = {
   positionSeconds: number;
 };
 
-/** The lesson to resume: the most recently touched unfinished lesson, else the next one. */
+/**
+ * The lesson to resume: the most recently touched lesson that was started but
+ * not finished (in a course the student can use); otherwise the next unfinished
+ * lesson in the most recently active course.
+ */
 export const getContinue = cache(async (userId: string): Promise<ContinueItem | null> => {
   const library = (await getLibrary(userId)).filter((c) => !c.suspended && c.totalLessons > 0);
-  const course = library.find((c) => c.progress < 100) ?? library[0];
-  if (!course) return null;
+  if (!library.length) return null;
   const supabase = await createClient();
+  const byId = new Map(library.map((c) => [c.id, c]));
+
+  const { data: recent } = await supabase
+    .from("lesson_progress")
+    .select("lesson_id, completed_at, last_position_seconds, updated_at, lessons!inner(course_id, published)")
+    .eq("user_id", userId)
+    .is("completed_at", null)
+    .gt("last_position_seconds", 0)
+    .eq("lessons.published", true)
+    .order("updated_at", { ascending: false })
+    .limit(10);
+  const resume = (recent ?? []).find((r) => byId.has(r.lessons.course_id));
+
+  const course = resume ? byId.get(resume.lessons.course_id)! : library.find((c) => c.progress < 100) ?? library[0]!;
   const { data: lessons } = await supabase
     .from("lessons").select("id, title, position").eq("course_id", course.id).eq("published", true).order("position");
-  const { data: progress } = await supabase
-    .from("lesson_progress").select("lesson_id, completed_at, last_position_seconds, updated_at")
-    .eq("user_id", userId).in("lesson_id", (lessons ?? []).map((l) => l.id)).order("updated_at", { ascending: false });
   const list = lessons ?? [];
-  const recentUnfinished = (progress ?? []).find((p) => !p.completed_at);
-  const target = recentUnfinished
-    ? list.find((l) => l.id === recentUnfinished.lesson_id)
-    : list.find((l) => !(progress ?? []).some((p) => p.lesson_id === l.id && p.completed_at)) ?? list[0];
+  const targetId = resume?.lesson_id ?? course.nextLessonId;
+  const index = list.findIndex((l) => l.id === targetId);
+  const target = list[index] ?? list[0];
   if (!target) return null;
   return {
     course,
     lessonId: target.id,
     lessonTitle: target.title,
-    lessonNumber: list.findIndex((l) => l.id === target.id) + 1,
-    positionSeconds: recentUnfinished?.lesson_id === target.id ? recentUnfinished.last_position_seconds : 0,
+    lessonNumber: (index >= 0 ? index : 0) + 1,
+    positionSeconds: resume && resume.lesson_id === target.id ? resume.last_position_seconds : 0,
   };
 });

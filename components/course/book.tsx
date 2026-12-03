@@ -31,7 +31,7 @@ export function Book({
 }: {
   book: BookData;
   pose?: "stand" | "tilt-left" | "tilt-right" | "slab";
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "fluid";
   className?: string;
   style?: CSSProperties;
   titleSize?: "sm" | "md" | "lg" | "xl";
@@ -40,7 +40,7 @@ export function Book({
   const reduce = useReducedMotion();
   const [opening, setOpening] = useState(false);
 
-  const widths = { sm: "w-[9.5rem]", md: "w-[13rem] sm:w-[14.5rem]", lg: "w-[16rem] sm:w-[19rem]" };
+  const widths = { sm: "w-[9.5rem]", md: "w-[13rem] sm:w-[14.5rem]", lg: "w-[16rem] sm:w-[19rem]", fluid: "w-full" };
   const poses: Record<string, string> = {
     stand: "[transform:rotateY(-14deg)_rotateX(4deg)]",
     "tilt-left": "[transform:rotateY(18deg)_rotateX(4deg)_rotateZ(-2deg)]",

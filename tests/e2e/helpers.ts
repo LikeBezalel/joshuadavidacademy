@@ -23,8 +23,20 @@ export async function latestCode(email: string, since: number): Promise<string> 
 export async function signIn(page: Page, email: string, next = "/home") {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Email address").fill(email);
-  const since = Date.now();
+  let since = Date.now();
   await page.getByRole("button", { name: "Email me a code" }).click();
+  // Back-to-back runs can hit the one-code-per-address-per-60s limit: wait it out once.
+  const wait = page.getByRole("alert").filter({ hasText: /wait \d+ seconds/ });
+  const outcome = await Promise.race([
+    page.getByLabel("6-digit code").waitFor().then(() => "code" as const),
+    wait.waitFor().then(() => "wait" as const),
+  ]);
+  if (outcome === "wait") {
+    const seconds = Number((await wait.textContent())?.match(/wait (\d+) seconds/)?.[1] ?? 60);
+    await page.waitForTimeout((seconds + 1) * 1000);
+    since = Date.now();
+    await page.getByRole("button", { name: "Email me a code" }).click();
+  }
   await expect(page.getByLabel("6-digit code")).toBeVisible();
   const code = await latestCode(email, since);
   await page.getByLabel("6-digit code").fill(code); // auto-submits at 6 digits

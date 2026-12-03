@@ -60,7 +60,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <section aria-labelledby="lib-h" className="mt-8 overflow-hidden rounded-[var(--radius-panel)] bg-panel px-6 pt-8 text-on-panel sm:px-10 sm:pt-10">
             <div className="flex items-end justify-between gap-4">
               <h2 id="lib-h" className="text-[clamp(2rem,4.5vw,3.4rem)] font-extrabold">Your library</h2>
-              <Link href="/library" className="inline-flex min-h-12 items-center gap-2 rounded-full px-4 font-bold text-on-panel hover:bg-white/10">
+              <Link href="/library" className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-4 font-bold whitespace-nowrap text-on-panel hover:bg-white/10">
                 View all <ArrowRightIcon />
               </Link>
             </div>

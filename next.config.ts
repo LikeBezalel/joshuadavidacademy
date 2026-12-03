@@ -11,6 +11,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Local E2E opens the dev server at 127.0.0.1 (dev-only setting; ignored in production).
+  allowedDevOrigins: ["127.0.0.1"],
   poweredByHeader: false,
   images: {
     // Public course covers live in the public `covers` bucket (Decision 3).

@@ -36,7 +36,7 @@ export function ReauthenticationCode() {
   return (
     <EmailLayout preview="Your confirmation code is inside.">
       <Heading1>Your confirmation code</Heading1>
-      <Paragraph>Enter this code to confirm it's you.</Paragraph>
+      <Paragraph>Enter this code to confirm it&rsquo;s you.</Paragraph>
       <CodeBox code={TOKEN} />
     </EmailLayout>
   );

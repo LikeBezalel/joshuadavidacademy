@@ -10,6 +10,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_COOKIE, hasValidAccess, isExemptPath } from "@/lib/access/gate";
 
+const SIGNED_IN_PAGES = ["/home", "/library", "/listen", "/learn", "/account", "/admin", "/certificates"];
 const PRIVATE_PREFIXES = ["/home", "/library", "/listen", "/learn", "/account", "/admin", "/api/", "/checkout", "/certificates"];
 
 export async function proxy(request: NextRequest) {
@@ -42,7 +43,18 @@ export async function proxy(request: NextRequest) {
       },
     });
     // Refreshes an expiring session. Do not remove (see @supabase/ssr docs).
-    await supabase.auth.getClaims();
+    const { data } = await supabase.auth.getClaims();
+    // Signed-out visitors to a signed-in page go to sign-in with the exact path to return to.
+    // (Layouts can't see the requested path.) Pages still enforce requireUser/requireAdmin.
+    if (!data?.claims?.sub && request.method === "GET" && SIGNED_IN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/sign-in";
+      url.search = `?next=${encodeURIComponent(pathname + search)}`;
+      const redirect = NextResponse.redirect(url);
+      for (const c of response.cookies.getAll()) redirect.cookies.set(c);
+      redirect.headers.set("Cache-Control", "private, no-store");
+      return redirect;
+    }
   }
 
   if (gateCode) response.headers.set("X-Robots-Tag", "noindex, nofollow");

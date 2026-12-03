@@ -54,7 +54,8 @@ export function CourseArt({ title, slug, theme, imageUrl, showTitle = true, titl
   const sunX = 120 + rand() * 180;
   const sunY = 150 + rand() * 80;
   return (
-    <div className={`cover-${theme} relative isolate overflow-hidden ${className}`} aria-hidden="true">
+    // Positioned "relative" unless the caller places it (absolute/fixed) as a backdrop.
+    <div className={`cover-${theme} ${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} isolate overflow-hidden ${className}`} aria-hidden="true">
       {imageUrl ? (
         <Image src={imageUrl} alt="" fill sizes="(max-width: 768px) 80vw, 480px" className="object-cover" priority={priority} />
       ) : (

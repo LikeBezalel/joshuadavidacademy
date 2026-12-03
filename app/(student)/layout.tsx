@@ -7,7 +7,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const user = await requireUser();
   const admin = await isAdmin(user.id);
   return (
-    <div className="min-h-dvh pb-24 md:pb-0">
+    <div className="min-h-dvh overflow-x-clip pb-24 md:pb-0">
       <AppNav isAdmin={admin} />
       <main id="main">{children}</main>
     </div>

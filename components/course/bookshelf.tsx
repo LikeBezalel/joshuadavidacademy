@@ -42,14 +42,16 @@ export function SlabStack({ books }: { books: BookData[] }) {
       {books.map((b, i) => (
         <motion.li
           key={b.slug}
-          className="relative -mb-16 w-full first:mt-4 last:mb-0"
+          className="relative -mb-6 w-full first:mt-4 last:mb-0"
           style={{ zIndex: books.length - i }}
           initial={reduce ? false : { opacity: 0, rotateX: 25, y: 50 }}
           whileInView={{ opacity: 1, rotateX: 0, y: 0 }}
           viewport={{ once: true, margin: "-30px" }}
           transition={{ duration: 0.75, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] }}
         >
-          <Book book={b} pose="slab" size="lg" className="mx-auto w-[88%]" titleSize="lg" />
+          <div className="mx-auto w-[76%] max-w-[19rem] -translate-x-[3%]">
+            <Book book={b} pose="slab" size="fluid" titleSize="lg" />
+          </div>
         </motion.li>
       ))}
     </ul>
