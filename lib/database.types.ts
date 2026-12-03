@@ -431,6 +431,7 @@ export type Database = {
           updated_at: string
           upload_filename: string | null
           video_error: string | null
+          video_event_at: string | null
           video_status: Database["public"]["Enums"]["video_status"]
         }
         Insert: {
@@ -442,6 +443,7 @@ export type Database = {
           updated_at?: string
           upload_filename?: string | null
           video_error?: string | null
+          video_event_at?: string | null
           video_status?: Database["public"]["Enums"]["video_status"]
         }
         Update: {
@@ -453,6 +455,7 @@ export type Database = {
           updated_at?: string
           upload_filename?: string | null
           video_error?: string | null
+          video_event_at?: string | null
           video_status?: Database["public"]["Enums"]["video_status"]
         }
         Relationships: [
