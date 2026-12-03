@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
     "/**/opengraph-image*": ["./lib/certificate/fonts/**/*"],
   },
   images: {
+    // Next 16 refuses to optimize images from private IPs (SSRF guard). Only a
+    // local Supabase (development and E2E) needs it; a hosted project never does.
+    dangerouslyAllowLocalIP: supabaseUrl ? ["127.0.0.1", "localhost"].includes(supabaseUrl.hostname) : false,
     // Public course covers live in the public `covers` bucket (Decision 3).
     remotePatterns: supabaseUrl
       ? [{ protocol: supabaseUrl.protocol.replace(":", "") as "http" | "https", hostname: supabaseUrl.hostname, port: supabaseUrl.port, pathname: "/storage/v1/object/public/covers/**" }]
