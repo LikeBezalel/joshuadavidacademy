@@ -1,4 +1,4 @@
-Generated: 2026-12-03 05:45 UTC
+Generated: 2026-12-03 06:59 UTC
 Database:  PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
 Command:   supabase/tests/run.sh
 
@@ -13,14 +13,14 @@ PASS outbox: each new question queues an email to the admin
 PASS outbox: each answer queues an email to the asker
 PASS anon: sees only published courses
 PASS anon: sees published outline of published courses only
-PASS anon: no lesson_media
-PASS anon: no transcripts
-PASS anon: no resources
-PASS anon: no enrollments
-PASS anon: no profiles
-PASS anon: no audit log
-PASS anon: no email outbox
-PASS anon: no certificates table access
+PASS anon: no privilege on lesson_media
+PASS anon: no privilege on lesson_transcripts
+PASS anon: no privilege on lesson_resources
+PASS anon: no privilege on enrollments
+PASS anon: no privilege on profiles
+PASS anon: no privilege on audit_log
+PASS anon: no privilege on email_outbox
+PASS anon: no privilege on certificates
 PASS anon: non-secret settings readable
 PASS anon: can verify a certificate by number
 PASS anon: lesson matched by title shows as locked
@@ -104,8 +104,8 @@ PASS admin: sees drafts and archived
 PASS admin: reads lesson_media
 PASS admin: reflections stay private to the student
 PASS admin: reads audit log
-PASS admin: outbox (contains recipient emails) is server-only
-PASS admin: no direct writes from the browser (server code only)
+PASS admin: outbox (contains recipient emails) is server-only (no privilege)
+PASS admin: no direct writes from the browser (server code only; no privilege)
 PASS admins: an admin can add an admin
 PASS admins: a student cannot make anyone admin (actor re-checked in the DB)
 PASS admins: all admins are equal (new admin removed the original one)
@@ -177,13 +177,73 @@ PASS a purchase enrollment must reference an order
 PASS new lesson after completion leaves the certificate valid
 PASS reorder_lessons reorders atomically
 PASS reorder requires an admin actor
----- sql: 175 passed, 0 failed
+PASS [DB-01] anon: SELECT on courses, lessons, app_settings only
+PASS [DB-01] authenticated: no table-wide write privilege except deleting own reflections
+PASS [DB-01] authenticated: column write grants are exactly the student-editable columns
+PASS [DB-01] authenticated: no table-wide access to outbox, Stripe tables or the quiz answer key
+PASS [DB-01] anon can execute only search_catalog and verify_certificate
+PASS [DB-01] authenticated can execute only the student RPCs
+PASS [DB-01] only the 4 RLS helpers in private are executable by API roles
+PASS [DB-01] every public table has RLS enabled
+PASS [DB-01] server (service_role) can execute every public RPC
+PASS [DB-03] grantee of a draft course does not see its lessons
+PASS [DB-03] ...consistent with the course row being hidden
+PASS [SEC-01] student cannot set questions.created_at (no column privilege)
+PASS [SEC-01] created_at is always set by the database (backdating ignored)
+PASS [SEC-02] empty quiz submission is rejected
+PASS [SEC-02] partial quiz submission is rejected
+PASS [SEC-02] an option from another question does not count as an answer
+PASS [SEC-02] rejected submissions record nothing
+PASS [SEC-02] a complete submission is scored
+PASS [DB-06] audio-only lesson: position clamped to audio length and auto-completes at 90%
+PASS [DB-06] no known duration: position saved, no auto-complete
+PASS [DB-06] ...manual completion still works
+PASS [DB-02] published -> draft blocked while students have access
+PASS [DB-02] a course without students can still go back to draft
+PASS [DB-02] archiving keeps student access
+PASS [DB-04] a lesson whose quiz has attempts cannot be deleted
+PASS [DB-04] a quiz with attempts cannot be deleted
+PASS [DB-05] 5,000 numbers: all unique, readable alphabet, JDA-XXXX-XXXX
+PASS [DB-05] issued certificate uses the new format
+PASS [DB-05] second block varies (no fixed UUID version digit)
+PASS [DOC-01] revoking an unknown certificate raises
+PASS [DOC-01] ...and writes no audit entry
+PASS [PAY-02] second tab purchase flagged
+PASS [PAY-02] refunding the first order moves access to the second paid order
+PASS [PAY-02] ...and clears its review flag
+PASS [PAY-02] ...audited
+PASS [PAY-02] both orders refunded -> no access
+PASS [PAY-02] refund replay does not resurrect access
+PASS [PAY-02] (open dispute keeps the course suspended meanwhile)
+PASS [PAY-02] lost dispute moves access to the other paid order
+PASS [PAY-06] event for another dispute ignored while one is open
+PASS [PAY-06] ...access stays suspended and the order is flagged
+PASS [PAY-06] the open dispute still controls access (won restores)
+PASS [PAY-05] unknown user: fulfillment does not raise (webhook returns 200)
+PASS [PAY-05] ...order recorded and flagged for an admin refund
+PASS [PAY-05] ...no email to a deleted account
+PASS [PAY-05] refunding it clears the review flag
+PASS [PAY-01] paid session with a mismatched price still grants access, flagged for review
+PASS [EMAIL-01] a job that crashed the worker 8 times is failed, not reclaimed forever
+PASS [EMAIL-01] a stale job under the cap is reclaimed
+PASS [EMAIL-02] recipient address is re-read from the profile at send time
+PASS [EMAIL-02] reminders/announcements skip an address that bounced
+PASS [EMAIL-02] transactional email (receipt, refund) is still attempted
+---- sql: 227 passed, 0 failed (expected 227 checks)
 PASS concurrency: simultaneous bootstraps create exactly one admin
 PASS concurrency: duplicate webhook in parallel creates one order
 PASS concurrency: duplicate webhook in parallel creates one enrollment
 PASS concurrency: two purchases in parallel leave one active enrollment
 PASS concurrency: the losing parallel purchase is flagged for review
 PASS concurrency: admins removing each other in parallel cannot leave zero admins
----- concurrency: 6 passed, 0 failed
+PASS concurrency: 10 parallel questions: exactly 5 accepted
+PASS concurrency: 10 parallel questions: admin emails only for the accepted ones
+PASS concurrency: parallel refunds of both orders leave no access
+PASS concurrency: parallel refunds: both orders recorded as refunded
+PASS concurrency: parallel refunds (reverse order) leave no access
+PASS concurrency: refund during a duplicate purchase's fulfillment moves access to the new order
+PASS concurrency: purchase during a refund of the earlier order gets access
+PASS concurrency: neither new order is left flagged without access
+---- concurrency: 14 passed, 0 failed (expected 14 checks)
 
 Exit code: 0

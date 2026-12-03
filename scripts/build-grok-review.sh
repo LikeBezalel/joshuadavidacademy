@@ -23,7 +23,7 @@ fence() { echo; echo "\`\`\`$1"; cat "$2"; echo "\`\`\`"; echo; }
 {
   echo "# Joshua David Academy — Independent Technical Review Package"
   echo
-  echo "> Self-contained. Paste this whole document into the reviewer. Parts: 1 Instructions · 2 Background · 3 Revised spec · 4 Build plan & architecture · 5 SQL migration · 6 Database tests · 7 Test results · 8 Documentation."
+  echo "> Self-contained. Paste this whole document into the reviewer. Parts: 1 Instructions · 2 Background · 3 Revised spec · 4 Build plan & architecture · 5 SQL migration · 6 Database tests · 7 Test results · 8 Documentation · 9 Response to the first review."
   echo
   cat docs/review/00-instructions.md; echo; echo "---"; echo
   cat docs/review/01-background.md;   echo; echo "---"; echo
@@ -46,8 +46,11 @@ fence() { echo; echo "\`\`\`$1"; cat "$2"; echo "\`\`\`"; echo; }
   echo "---"; echo
   echo "# PART 7 — Actual test output (captured when this package was generated)"
   fence text "$RESULTS"
-  echo "Mutation check (run separately, Dec 3): 11 deliberate bugs injected one at a time were each caught by at least one failing check — see Part 4 §8."
+  echo "Mutation check (run separately, Dec 3): 11 deliberate bugs (first round) and 17 more after the first independent review, injected one at a time, were each caught by at least one failing check — see Part 4 §8."
   echo; echo "---"; echo
   cat docs/review/08-documentation.md
+  echo; echo "---"; echo
+  echo "# PART 9 — Response to the first independent review (docs/REVIEW_RESPONSE.md, verbatim)"; echo
+  sed -e 's/^# /## /' docs/REVIEW_RESPONSE.md
 } > "$OUT"
 echo "Wrote $OUT ($(wc -c < "$OUT") bytes, $(wc -l < "$OUT") lines)"

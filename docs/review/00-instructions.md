@@ -60,7 +60,7 @@ Act as an independent, skeptical **senior software architect, database engineer,
 **Testing**
 - Review the actual schema and the existing tests (Parts 5–7).
 - Identify meaningful missing tests for security, concurrency, payment processing, authorization and failure recovery.
-- **Do not assume that passing the existing tests (175 SQL checks + 6 concurrency checks; earlier drafts cited 80) establishes complete security.** The tests run against Supabase *stubs* on plain Postgres 16, not a real Supabase stack. See Part 4 §8 for their stated limits.
+- **Do not assume that passing the existing tests (227 SQL checks + 14 concurrency checks after the first independent review; earlier drafts cited 175 + 6, and 80) establishes complete security.** The tests run against Supabase *stubs* on plain Postgres 16, not a real Supabase stack. See Part 4 §8 for their stated limits.
 
 ## Review constraints
 
