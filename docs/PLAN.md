@@ -519,7 +519,7 @@ The review comes first. **Every day the review takes, the dates compress**, so i
 | PWA kit (`manifest.ts`, privacy-safe `sw.js`, install button with iPhone guide and in-app browser detection) | Home-screen app, and QR scans inside Instagram and Facebook |
 | Pre-launch access gate (`proxy.ts`, `lib/access/gate.ts`) | Keeps the demo private |
 | SEO launch switch (`lib/seo.ts`, robots, sitemap) | Hidden until launch |
-| Resend transport (Idempotency-Key, sanitized errors), `EMAIL_ENV` staging allowlist, flush route | Outbox worker |
+| Resend transport (Idempotency-Key, sanitized errors), `EMAIL_ALLOWLIST` staging guard, flush route | Outbox worker |
 | CI and E2E workflows, Supabase test harness, Mailpit code reader, contrast test | Testing from day 1 |
 | UI primitives (48 px buttons, focus rings, fields) and working rules | Re-tokened to this design |
 

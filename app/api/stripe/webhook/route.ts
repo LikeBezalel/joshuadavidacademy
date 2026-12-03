@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { kickOutbox } from "@/lib/email/kick";
 import { handleEvent, RetryLater, stripeReads } from "@/lib/payments/webhook";
 import { accountId, keyLivemode, stripe, stripeConfigured } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
   try {
     const outcome = await handleEvent(db, stripeReads(stripe()), event, { accountId: event.account ?? (await accountId()), livemode: event.livemode });
     await db.from("stripe_events").upsert({ id: event.id, type: event.type, livemode: event.livemode });
+    if (outcome === "fulfilled" || outcome === "refund_applied") kickOutbox(); // receipt goes out within seconds
     if (outcome === "unpaid" && event.type === "checkout.session.async_payment_failed") console.warn("[stripe] async payment failed", event.id);
     return Response.json({ received: true, outcome });
   } catch (e) {

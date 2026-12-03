@@ -87,3 +87,37 @@ descriptor.
 | Schedules | `vercel.json` `crons: [{path, schedule}]`, UTC. **Hobby: once per day only; Pro: per minute.** Crons run only on **production** deployments, not previews. | `vercel.json` (`*/15 * * * *` reconcile) | Verified — needs Vercel Pro (already in the approved budget); staging (preview) won't run crons |
 
 Sources: vercel.com/docs/cron-jobs/manage-cron-jobs, /cron-jobs/usage-and-pricing, /cron-jobs/quickstart.
+
+## Resend (verified 2026-12-03)
+
+SDK `resend` 6.41.0 (exact pin). Email is sent only by the outbox worker
+(`lib/email/outbox.ts`); database triggers queue rows in `email_outbox`, so a
+send failure never rolls back a purchase, grant or answer.
+
+| Topic | What the docs say | Used in | Status |
+| - | - | - | - |
+| Send | `resend.emails.send({from, to, subject, html, text, headers, tags}, { idempotencyKey })` | `resendSender()` | Verified |
+| Idempotency | Keys ≤256 chars, honoured for **24 h**; same key + same payload returns the original result; `409 concurrent_idempotent_requests` while the first is in flight. | key `jda-email/<outbox id>` (no personal data) | Verified + unit-checked (`tests/integration/email-outbox.test.ts`) |
+| Rate limit | **10 requests/second per team** (default); `429 rate_limit_exceeded`; daily/monthly quota also returns 429. | worker paces sends at 125 ms (8/s); 429/409/5xx re-queue with backoff, other 4xx fail permanently | Verified |
+| Webhooks | Svix-signed: headers `svix-id`, `svix-timestamp`, `svix-signature`; verify with `resend.webhooks.verify({payload: rawBody, headers: {id, timestamp, signature}, webhookSecret})` on the **raw** body. Events used: `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`; `data.email_id` = the id returned by send. | `app/api/webhooks/resend/route.ts` → `record_email_delivery` | Verified |
+| One-click unsubscribe | RFC 8058: `List-Unsubscribe: <https://…>` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click`; the POST must work without a session. GET only shows a confirm page (link scanners prefetch). | announcements + study reminders; `app/api/unsubscribe/route.ts` | Verified |
+
+Local development: with no `RESEND_API_KEY`, the worker delivers to the local
+Mailpit (`http://127.0.0.1:54324`) instead — live-tested in the integration
+suite (render → send → Mailpit search → status `sent`).
+
+Sources: resend.com/docs/api-reference/emails/send-email,
+/dashboard/emails/idempotency-keys, /api-reference/rate-limit,
+/api-reference/errors, /dashboard/webhooks/verify-webhooks-requests,
+/dashboard/webhooks/event-types.
+
+**Resend account setup** (ministry account, Pro $20/mo — approved): verify the
+sending domain (SPF/DKIM DNS records on joshuadavidacademy.com, and a DMARC
+record); set `EMAIL_FROM`; create an API key with **sending access only**;
+add a webhook to `https://<site>/api/webhooks/resend` for the four events
+above and put its signing secret in `RESEND_WEBHOOK_SECRET`. Set
+`EMAIL_LINK_SIGNING_SECRET` (random, ≥32 chars) so unsubscribe links survive a
+Supabase key rotation. On **staging**, set `EMAIL_ALLOWLIST` (addresses or
+`@domain`s): mail to anyone else is marked `suppressed` and never sent. Vercel cron `/api/cron/emails` runs every minute
+(Pro) as the safety net; requests that queue mail also kick the worker
+immediately via `after()`.

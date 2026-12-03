@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { AuthError, requireUserForAction } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { kickOutbox } from "@/lib/email/kick";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -60,6 +61,7 @@ export async function askQuestion(input: { lessonId: string; body: string }): Pr
       if (error.message.includes("question_rate_limited")) return { ok: false, error: "You've asked several questions recently. Please wait a little while before asking another." };
       return { ok: false, error: "We couldn't send your question. Please try again." };
     }
+    kickOutbox(); // notify administrators
     return { ok: true };
   } catch (e) {
     if (e instanceof AuthError) return { ok: false, error: "Your session ended. Please sign in again." };

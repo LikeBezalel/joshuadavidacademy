@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { adminAction, audit, dbMessage, type AdminResult } from "@/lib/admin";
+import { kickOutbox } from "@/lib/email/kick";
 import type { adminClient } from "@/lib/supabase/admin";
 
 type DB = ReturnType<typeof adminClient>;
@@ -50,6 +51,7 @@ export async function grantAccess(input: z.input<typeof Grant>): Promise<AdminRe
     if (error) return fail(dbMessage(error));
     revalidatePath("/admin/students");
     revalidatePath(`/admin/students/${person.id}`);
+    kickOutbox();
     return { ok: true, data: { userId: person.id, result: data } };
   });
 }
@@ -112,6 +114,7 @@ export async function answerQuestion(input: z.input<typeof Answer>): Promise<Adm
     if (error || !data) return fail(dbMessage(error));
     await db.from("questions").update({ is_public: p.data.isPublic }).eq("id", p.data.questionId);
     await audit(db, actor, "question.answer", "question", p.data.questionId, { answer_id: data.id, is_public: p.data.isPublic });
+    kickOutbox();
     revalidatePath("/admin/questions");
     revalidatePath("/admin", "layout");
     return { ok: true };
