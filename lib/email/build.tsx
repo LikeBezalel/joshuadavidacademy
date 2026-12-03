@@ -18,6 +18,15 @@ export class Unbuildable extends Error {}
 const site = () => publicEnv.siteUrl;
 const P = (j: Job) => (j.payload ?? {}) as Record<string, string | number | boolean | null>;
 
+/** Announcement exactly as students get it (admin preview and test send). */
+export async function announcementEmail(db: DB, a: { subject: string; body: string; courseId: string | null }, unsubscribeUrl: string): Promise<BuiltEmail> {
+  const { data: c } = a.courseId ? await db.from("courses").select("title, slug").eq("id", a.courseId).maybeSingle() : { data: null };
+  return {
+    subject: a.subject,
+    react: <Announcement subject={a.subject} body={a.body} ctaUrl={c ? `${site()}/courses/${c.slug}` : null} ctaLabel={c ? `See ${c.title}` : null} unsubscribeUrl={unsubscribeUrl} />,
+  };
+}
+
 async function nameOf(db: DB, userId: string | null) {
   if (!userId) return null;
   const { data } = await db.from("profiles").select("full_name").eq("id", userId).maybeSingle();

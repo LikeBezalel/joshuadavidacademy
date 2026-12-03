@@ -770,3 +770,17 @@ set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-000
 select public._t(public._denied('select public.correct_certificate_name(''00000000-0000-0000-0000-0000000000aa'', gen_random_uuid(), ''x'')'), '[CERT-ADMIN] not callable from the browser, even by an admin');
 select public._t(public._denied('select public.restore_certificate(''00000000-0000-0000-0000-0000000000aa'', gen_random_uuid(), null)'), '[CERT-ADMIN] restore not callable from the browser');
 reset role;
+
+-- [ANALYTICS] admin-only aggregates -----------------------------------------------
+select public._t((public.analytics_summary(:admin, null) ? 'revenue_30') and (public.analytics_summary(:admin, null) ->> 'certificates_30')::int >= 0,
+                 '[ANALYTICS] admin gets the summary');
+do $$ begin perform public.analytics_summary('00000000-0000-0000-0000-000000000002', null);
+  perform public._t(false, '[ANALYTICS] a non-admin actor is refused');
+exception when insufficient_privilege then perform public._t(true, '[ANALYTICS] a non-admin actor is refused'); end $$;
+select public._t((select count(*) from public.analytics_courses(:admin, null) where status = 'draft') = 0, '[ANALYTICS] drafts are excluded from course stats');
+select public._t((select bool_and(completed <= (select count(*) from public.enrollments e where e.course_id = :faith and e.revoked_at is null))
+                    from public.analytics_lesson_completion(:admin, :faith)),
+                 '[ANALYTICS] lesson completion counts only students with current access');
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa"}';
+select public._t(public._denied('select public.analytics_summary(''00000000-0000-0000-0000-0000000000aa'', null)'), '[ANALYTICS] not callable from the browser');
+reset role;

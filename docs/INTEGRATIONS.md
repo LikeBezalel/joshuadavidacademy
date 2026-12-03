@@ -80,6 +80,7 @@ image (validates requests against Stripe's OpenAPI spec for that version):
 | Event payloads | `charge.refunded` → Charge; **`charge.refund.updated`, `refund.updated`, `refund.failed` → Refund** (resolve via `refund.charge`); `charge.dispute.*` → Dispute. | `handleEvent` | Verified |
 | Dispute statuses | `warning_needs_response`, `warning_under_review`, `warning_closed`, `needs_response`, `under_review`, `appeal_needs_response`, `appeal_under_review`, `won`, `lost`, `prevented` — matches `apply_dispute_state` | DB | Verified |
 | Webhook signature | `stripe.webhooks.constructEvent(rawBody, Stripe-Signature, endpointSecret)` on the raw text body | `app/api/stripe/webhook/route.ts` | Verified (SDK) |
+| Promotion code lookup | `promotionCodes.list({ code, limit, expand: ['data.promotion.coupon'] })`; in this API version the coupon sits under `promotion.coupon` (not top-level `coupon`). Used only to check the admin's conference code exists and is active before saving it. | `lib/payments/promo.ts`, admin settings | Verified (SDK types) + validated |
 | Other payments on the account | Not from docs — design choice: academy sessions and PaymentIntents carry `metadata.course_id`; events without it (e.g. donations) are acknowledged and ignored instead of retried for 3 days. | webhook, reconcile | Design |
 
 Sources: docs.stripe.com/checkout/fulfillment?ui=full-page,

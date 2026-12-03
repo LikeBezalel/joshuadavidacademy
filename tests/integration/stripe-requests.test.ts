@@ -92,4 +92,11 @@ describe.skipIf(!up)("Stripe requests validate against the current API spec (str
     for await (const d of mockClient.disputes.list({ created: { gte: since }, limit: 100 })) { void d; break; }
     await mockClient.accounts.retrieveCurrent();
   });
+
+  it("promotion-code lookup by code (conference setting)", async () => {
+    const { checkPromotionCode } = await import("@/lib/payments/promo");
+    const r = await checkPromotionCode("CONFERENCE26", mockClient);
+    // stripe-mock returns fixture data; the request itself (code filter + expand) must validate.
+    expect(["ok", "not_found"]).toContain(r.status);
+  });
 });

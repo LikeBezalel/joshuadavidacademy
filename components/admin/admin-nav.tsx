@@ -14,7 +14,8 @@ const items = [
   ["/admin/certificates", "Certificates"],
   ["/admin/analytics", "Analytics"],
   ["/admin/announcements", "Announcements"],
-  ["/admin/admins", "Administrators"],
+  ["/admin/emails", "Email log"],
+  ["/admin/administrators", "Administrators"],
   ["/admin/settings", "Settings"],
   ["/admin/audit", "Audit log"],
 ] as const;

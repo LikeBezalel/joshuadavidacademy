@@ -296,6 +296,17 @@ Admin pages run SQL (secret key) over `orders`, `enrollments`, `lesson_progress`
 - per-lesson reach (the share of enrolled students who started or completed each lesson)
 - open questions
 
+*Built (Dec 3):* four `analytics_*` functions (admin-checked, `service_role`
+only, aggregated in SQL because the API caps rows at 1,000). `/admin/analytics`
+shows the last 30 days against the 30 before (revenue after refunds, new
+enrollments, active students, certificates); revenue by month for 12 months
+(America/New_York months; the dashboard's live/test mode follows the Stripe key);
+a per-course table (students, bought, given, finished, revenue); and "where
+students stop", the share of students with access who finished each lesson.
+Source of enrollment (bought or given) is shown per course; open questions are on
+the dashboard. Monthly rather than weekly buckets: at launch volumes, weeks are
+mostly empty bars.
+
 **Reflections are never queried.** Vercel Analytics covers traffic.
 
 ### 4.8 Privacy and security notes

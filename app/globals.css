@@ -27,6 +27,7 @@
   --color-olive: #5f6b45;
   --color-danger: #a4372b;
   --color-success: #3f6b3a;
+  --color-chart: #b8863b; /* single-series mark colour; passes dataviz validator on white */
 
   --font-display: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
   --font-sans: var(--font-atkinson), "Helvetica Neue", Arial, sans-serif;

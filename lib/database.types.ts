@@ -1139,6 +1139,41 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      analytics_courses: {
+        Args: { p_actor: string; p_livemode: boolean }
+        Returns: {
+          active: number
+          completed: number
+          course_id: string
+          granted: number
+          net_cents: number
+          purchased: number
+          status: Database["public"]["Enums"]["course_status"]
+          title: string
+        }[]
+      }
+      analytics_lesson_completion: {
+        Args: { p_actor: string; p_course: string }
+        Returns: {
+          completed: number
+          lesson_id: string
+          lesson_position: number
+          title: string
+        }[]
+      }
+      analytics_monthly_revenue: {
+        Args: { p_actor: string; p_livemode: boolean; p_months?: number }
+        Returns: {
+          currency: string
+          month: string
+          net_cents: number
+          orders: number
+        }[]
+      }
+      analytics_summary: {
+        Args: { p_actor: string; p_livemode: boolean }
+        Returns: Json
+      }
       apply_dispute_state: {
         Args: {
           p_dispute_id: string
