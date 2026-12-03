@@ -33,6 +33,24 @@ Embed view token authentication; set Allowed referrers to the site domains;
 disable "Direct URL file access"/MP4 fallback (not used); set the webhook URL
 to `https://<site>/api/webhooks/bunny`; Player tab: autoplay off.
 
+## Supabase Auth: email change (verified + live-tested 2026-12-03)
+
+| Topic | What the docs / source say | Used in | Status |
+| - | - | - | - |
+| Secure Email Change | With it on, `updateUser({ email })` sends **two** codes: one to the current address, one to the new one (Send Email Hook docs). Each is verified with `verifyOtp({ email, token, type: "email_change" })` using the address it was sent to. | `components/account/account-forms.tsx` | Verified |
+| Both codes required — **only with email confirmations on** | Auth v2.193.0 `internal/api/verify.go` `emailChangeVerify`: the two-step check runs only when `!Mailer.Autoconfirm && SecureEmailChangeEnabled`. With **Confirm email off** (autoconfirm), *either* code alone completes the change. Live-tested both ways on the local stack: off → one code changed the email; on → first code returns no session and leaves the email unchanged, second completes it (either order). | `supabase/config.toml` `enable_confirmations = true` | Verified in source + live-tested; E2E `tests/e2e/account.spec.ts` asserts one code is not enough |
+| Effect on sign-in | With confirmations on, a brand-new user's first code arrives in the **Confirm signup** template; `verifyOtp({ type: "email" })` accepts it. Our template is code-only like the sign-in one. | `components/auth/code-sign-in.tsx` | Live-tested (auth E2E passes) |
+
+Sources: supabase.com/docs/guides/auth/auth-hooks/send-email-hook (email
+change token mapping), /docs/guides/auth/auth-email-templates,
+github.com/supabase/auth v2.193.0 internal/api/verify.go.
+
+**Supabase project setup (each environment):** Authentication → Sign In /
+Providers → Email: **Confirm email ON** and **Secure email change ON** (both
+required for Q9), OTP length 6, expiry 600 s; paste the code-only templates
+from `supabase/templates/` (Magic Link, Confirm signup, Change email,
+Reauthentication).
+
 ## Supabase Storage uploads (verified 2026-12-03)
 
 | Topic | What the docs say | Used in | Status |

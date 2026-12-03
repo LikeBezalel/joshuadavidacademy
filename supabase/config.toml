@@ -57,7 +57,10 @@ token_refresh = 150
 enable_signup = true
 # Q9: email changes are confirmed with a code at the old AND the new address.
 double_confirm_changes = true
-enable_confirmations = false
+# Must be true: GoTrue only enforces the two-code email change when email
+# confirmations are on (autoconfirm skips it; auth v2.193.0 verify.go). New
+# users confirm by entering their first sign-in code (confirmation template).
+enable_confirmations = true
 secure_password_change = false
 max_frequency = "60s"
 otp_length = 6
