@@ -97,6 +97,18 @@ export type BunnyWebhook = {
 };
 
 /** Map a webhook Status to our video_status; null = event doesn't change it. */
+/**
+ * GET video `status` (VideoModelStatus) — a DIFFERENT enum from webhooks:
+ * 0 Created, 1 Uploaded, 2 Processing, 3 Transcoding, 4 Finished, 5 Error,
+ * 6 UploadFailed, 7 JitSegmenting, 8 JitPlaylistsCreated.
+ */
+export function statusFromVideo(status: number): "uploading" | "processing" | "ready" | "failed" {
+  if (status === 4) return "ready";
+  if (status === 5 || status === 6) return "failed";
+  if (status === 0) return "uploading";
+  return "processing";
+}
+
 export function statusFromWebhook(status: number): "processing" | "ready" | "failed" | "deleted" | null {
   switch (status) {
     case 0: case 1: case 2: case 6: case 7: return "processing";

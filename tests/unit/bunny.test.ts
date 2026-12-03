@@ -52,3 +52,14 @@ describe("bunny", () => {
     expect([0, 1, 2, 3, 4, 5, 7, 8, 9, 32].map(statusFromWebhook)).toEqual(["processing", "processing", "processing", "ready", "ready", "failed", "processing", "failed", null, "deleted"]);
   });
 });
+
+describe("statusFromVideo (GET video enum, not the webhook enum)", () => {
+  it("maps Finished=4 to ready and errors to failed", async () => {
+    const { statusFromVideo } = await import("@/lib/bunny");
+    expect(statusFromVideo(4)).toBe("ready");
+    expect(statusFromVideo(3)).toBe("processing"); // Transcoding — webhook 3 would be Finished
+    expect(statusFromVideo(5)).toBe("failed");
+    expect(statusFromVideo(6)).toBe("failed");
+    expect(statusFromVideo(0)).toBe("uploading");
+  });
+});
