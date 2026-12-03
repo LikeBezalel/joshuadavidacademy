@@ -114,7 +114,27 @@ No table has insert/update/delete policies for admins. Every admin write goes th
 | Resend account + **DNS access** for joshuadavidacademy.com | Dec 7 | Sign-in emails for the demo must not land in spam. |
 | Approval to allow the API and docs hosts in this cloud environment | when I start | api.bunny.net, video.bunnycdn.com, api.stripe.com, the docs sites |
 
-## 8. Visual direction (from your reference images)
+## 8. Reuse from `b2b-babysitting`
+
+Same stack (Next 16.2, Supabase, Tailwind 4, Vitest, Playwright, Vercel, Resend). Files are adapted selectively, not copied wholesale.
+
+| Take (adapt + rebrand) | From | Use here |
+|---|---|---|
+| 6-digit email-code sign-in (code first, link fallback, expired-link message, resend cooldown, rate-limit messages) | `components/launch/email-otp-sign-in.tsx`, `lib/launch/auth-errors.ts`, `supabase/templates/*`, `config.toml` OTP settings | Conference sign-in (decision 1). Swap its browser-only client for `@supabase/ssr` cookies. |
+| PWA kit: manifest, privacy-safe service worker, install button with iPhone guide and **in-app browser detection** | `app/manifest.ts`, `public/sw.js`, `components/pwa/*`, `lib/pwa/install.ts`, `scripts/make-pwa-icons.cjs`, icon cache headers | Home-screen app. In-app detection matters for QR scans inside Instagram and Facebook. |
+| Pre-launch access gate | `proxy.ts`, `lib/access/gate.ts`, `/access` | Keeps the Dec 10 demo private. Merged into the same `proxy.ts` as the Supabase session refresh. |
+| SEO launch switch | `lib/seo.ts`, `robots.ts`, `sitemap.ts` | Hidden until launch |
+| Resend transport (fetch, Idempotency-Key, sanitized errors) + `EMAIL_ENV` staging allowlist + flush route (kick + cron) | `lib/email/resend.ts`, `worker.ts`, `api/email/flush` | All transactional email |
+| CI + E2E workflows, local-Supabase test harness, Mailpit code reader for Playwright, contrast test | `.github/workflows/*`, `tests/helpers/stack.ts`, `tests/e2e/helpers/mail.ts`, `tests/unit/design-contrast.test.ts` | Same test discipline from day 1 |
+| UI primitives (48px buttons, focus rings, fields, cards, empty states), legal page, working rules | `components/ui/*`, `legal-page.tsx`, `.claude/rules/*` | Re-tokened to the warm palette at 18px |
+
+- **Pattern only:** the email outbox (lease, backoff, dead letter, admin email log). Theirs is 1,240 lines tied to their event and command engine. Here it's a slim `email_outbox` table with a unique `(kind, dedupe_key)`.
+- **Not reused:**
+  - Their session model. The session lives only in the browser, but the academy's server must know the viewer to sign video tokens and gate pages.
+  - Bookings, calendar and sitter domain code
+  - Orange branding
+
+## 9. Visual direction (from your reference images)
 
 - **Feel:** a warm pastor's study, using these patterns from the references:
   - Big confident numbers ("Lesson 4 of 12", "73%")
