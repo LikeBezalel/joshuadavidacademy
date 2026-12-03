@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { useId } from "react";
 import { landscape } from "./landscape";
 
 export type CoverTheme = "gold" | "rose" | "sage" | "olive" | "dusk";
@@ -28,7 +29,10 @@ const titleSizes = {
  */
 export function CourseArt({ title, slug, theme, imageUrl, showTitle = true, titleSize = "md", className = "", priority }: CourseArtProps) {
   const { sunX, sunY, ridges } = landscape(slug || title);
-  const id = `art-${(slug || "x").replace(/[^a-z0-9-]/gi, "")}`;
+  // Unique per instance: the same course can appear twice on a page (e.g. phone
+  // and desktop layouts), and gradient ids resolve to the first match, which
+  // may be inside a hidden layout and then not paint.
+  const id = `art-${useId().replace(/[^a-z0-9-]/gi, "")}`;
   return (
     // Positioned "relative" unless the caller places it (absolute/fixed) as a backdrop.
     <div className={`cover-${theme} ${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} isolate overflow-hidden ${className}`} aria-hidden="true">
