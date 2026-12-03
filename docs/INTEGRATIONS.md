@@ -121,3 +121,12 @@ Supabase key rotation. On **staging**, set `EMAIL_ALLOWLIST` (addresses or
 `@domain`s): mail to anyone else is marked `suppressed` and never sent. Vercel cron `/api/cron/emails` runs every minute
 (Pro) as the safety net; requests that queue mail also kick the worker
 immediately via `after()`.
+
+## Certificate PDF (pdf-lib, tested 2026-12-03)
+
+| Topic | Finding | Used in | Status |
+| - | - | - | - |
+| Custom fonts | pdf-lib 1.17.1 embeds TTF/OTF only through `@pdf-lib/fontkit` 1.1.1 (`doc.registerFontkit`). | `lib/certificate/pdf.ts` | Tested |
+| Subsetting bug | `embedFont(bytes, { subset: true })` **drops most glyphs** from the Inter Tight static instances (rendered "Cert   te C   et"). Atkinson subsets correctly. Fix: Inter Tight is embedded whole, after trimming the font files themselves with fontTools to Latin, Latin Extended, Vietnamese, Greek, Cyrillic and punctuation (PDF ≈ 190 KB). | same | Tested (rendered to PNG and inspected) |
+| Script coverage | Names in other scripts (e.g. Korean, Arabic) have no glyphs in these fonts. The HTML certificate (browser font fallback) is always correct; `unsupported()` reports missing characters. | — | Known limit; revisit if the ministry serves such students |
+| Deployment | Fonts are read from disk at runtime; `outputFileTracingIncludes` adds `lib/certificate/fonts/**` to the `/certificates/*/pdf` trace. | `next.config.ts` | Verified in `next build` output (`route.js.nft.json`) |

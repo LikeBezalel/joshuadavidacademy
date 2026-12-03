@@ -745,3 +745,28 @@ reset role;
 set role anon; set request.jwt.claims = '';
 select public._t(public._denied('select * from public.lesson_questions(null)'), '[SEC-03] anon cannot call lesson_questions');
 reset role;
+
+-- [CERT-ADMIN] correct name / restore (server-only, admin actor, audited) -----
+select id as cert_id from public.certificates where user_id = :s1 and course_id = :faith \gset
+select public.correct_certificate_name(:admin, :'cert_id', '  Mary Anne Tester ');
+select public._t((select recipient_name = 'Mary Anne Tester' from public.certificates where id = :'cert_id'), '[CERT-ADMIN] admin corrects the printed name (trimmed)');
+select public._t((select count(*) = 1 from public.audit_log where action = 'certificate.correct_name' and target_id = :'cert_id'), '[CERT-ADMIN] name correction is audited');
+do $$ begin perform public.correct_certificate_name('00000000-0000-0000-0000-000000000002', (select id from public.certificates limit 1), 'X');
+  perform public._t(false, '[CERT-ADMIN] a non-admin actor cannot correct a name');
+exception when insufficient_privilege then perform public._t(true, '[CERT-ADMIN] a non-admin actor cannot correct a name'); end $$;
+do $$ begin perform public.correct_certificate_name('00000000-0000-0000-0000-0000000000aa', (select id from public.certificates limit 1), '   ');
+  perform public._t(false, '[CERT-ADMIN] blank name refused');
+exception when invalid_parameter_value then perform public._t(true, '[CERT-ADMIN] blank name refused'); end $$;
+do $$ begin perform public.restore_certificate('00000000-0000-0000-0000-0000000000aa', (select id from public.certificates where revoked_at is null limit 1), null);
+  perform public._t(false, '[CERT-ADMIN] restoring an active certificate is an error');
+exception when no_data_found then perform public._t(true, '[CERT-ADMIN] restoring an active certificate is an error'); end $$;
+select public.revoke_certificate(:admin, :'cert_id', 'test');
+select public.restore_certificate(:admin, :'cert_id', 'revoked by mistake');
+select public._t((select revoked_at is null and revoked_reason is null from public.certificates where id = :'cert_id')
+             and (select is_valid from public.verify_certificate((select certificate_number from public.certificates where id = :'cert_id'))),
+                 '[CERT-ADMIN] restore makes the certificate valid again (and audited)');
+select public._t((select count(*) = 1 from public.audit_log where action = 'certificate.restore' and target_id = :'cert_id'), '[CERT-ADMIN] restore is audited');
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa"}';
+select public._t(public._denied('select public.correct_certificate_name(''00000000-0000-0000-0000-0000000000aa'', gen_random_uuid(), ''x'')'), '[CERT-ADMIN] not callable from the browser, even by an admin');
+select public._t(public._denied('select public.restore_certificate(''00000000-0000-0000-0000-0000000000aa'', gen_random_uuid(), null)'), '[CERT-ADMIN] restore not callable from the browser');
+reset role;

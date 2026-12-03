@@ -44,6 +44,9 @@ export function dbMessage(error: { message?: string; code?: string } | null | un
     user_not_found: "No account was found for that person.",
     enrollment_not_active: "That access has already been removed.",
     certificate_not_active: "That certificate is already revoked.",
+    certificate_not_revoked: "That certificate is already active.",
+    certificate_not_found: "That certificate no longer exists.",
+    invalid_certificate_name: "Enter the name as it should be printed (up to 120 characters).",
     announcement_not_found: "That announcement no longer exists.",
   };
   for (const [k, v] of Object.entries(known)) if (m.includes(k)) return v;

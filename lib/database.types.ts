@@ -7,6 +7,31 @@ export type Json =
   | Json[]
 
 export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       announcements: {
@@ -1158,6 +1183,10 @@ export type Database = {
         Args: { p_id: string; p_provider_message_id: string }
         Returns: undefined
       }
+      correct_certificate_name: {
+        Args: { p_actor: string; p_certificate: string; p_name: string }
+        Returns: undefined
+      }
       fail_email_job: {
         Args: { p_error: string; p_id: string; p_retryable: boolean }
         Returns: undefined
@@ -1248,6 +1277,10 @@ export type Database = {
       }
       reorder_lessons: {
         Args: { p_actor: string; p_course: string; p_lesson_ids: string[] }
+        Returns: undefined
+      }
+      restore_certificate: {
+        Args: { p_actor: string; p_certificate: string; p_note: string }
         Returns: undefined
       }
       revoke_certificate: {
@@ -1471,6 +1504,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       course_status: ["draft", "published", "archived"],

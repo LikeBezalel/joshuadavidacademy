@@ -39,6 +39,6 @@ test.describe("email unsubscribe", () => {
 
   test("a tampered link shows a helpful error", async ({ page }) => {
     await page.goto(`/unsubscribe?error=1`);
-    await expect(page.getByRole("alert")).toContainText("didn’t work");
+    await expect(page.getByRole("alert").filter({ hasText: "didn’t work" })).toBeVisible();
   });
 });
