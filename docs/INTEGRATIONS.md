@@ -103,7 +103,7 @@ descriptor.
 | Topic | What the docs say | Used in | Status |
 | - | - | - | - |
 | Auth | Set `CRON_SECRET` (≥16 random letters/digits); Vercel sends `Authorization: Bearer <CRON_SECRET>`. | `lib/cron-auth.ts` | Verified |
-| Schedules | `vercel.json` `crons: [{path, schedule}]`, UTC. **Hobby: once per day only; Pro: per minute.** Crons run only on **production** deployments, not previews. | `vercel.json` (`*/15 * * * *` reconcile) | Verified — needs Vercel Pro (already in the approved budget); staging (preview) won't run crons |
+| Schedules | `vercel.json` `crons: [{path, schedule}]`, UTC. **Hobby: once per day only; Pro: per minute.** Crons run only on **production** deployments, not previews. | `vercel.json`: reconcile `*/15 * * * *`, emails `* * * * *`, study reminders `7 15 * * *` (10:07 a.m. Eastern in winter, 11:07 in summer, since cron is UTC) | Verified — needs Vercel Pro (already in the approved budget); staging (preview) won't run crons |
 
 Sources: vercel.com/docs/cron-jobs/manage-cron-jobs, /cron-jobs/usage-and-pricing, /cron-jobs/quickstart.
 

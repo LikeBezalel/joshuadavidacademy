@@ -1306,6 +1306,7 @@ export type Database = {
         Args: { p_actor: string; p_announcement: string }
         Returns: number
       }
+      queue_study_reminders: { Args: { p_limit?: number }; Returns: number }
       record_email_delivery: {
         Args: { p_delivery_status: string; p_provider_message_id: string }
         Returns: undefined

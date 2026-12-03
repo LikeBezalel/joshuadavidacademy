@@ -784,3 +784,25 @@ select public._t((select bool_and(completed <= (select count(*) from public.enro
 set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa"}';
 select public._t(public._denied('select public.analytics_summary(''00000000-0000-0000-0000-0000000000aa'', null)'), '[ANALYTICS] not callable from the browser');
 reset role;
+
+-- [REMINDERS] weekly study reminders ------------------------------------------------
+update public.profiles set last_active_at = now(), last_reminder_sent_at = null;
+update public.profiles set last_active_at = now() - interval '10 days' where id in (:s3, :s1);
+update public.profiles set reminder_emails = false where id = :s1;
+select public.queue_study_reminders();
+select public._t((select count(*) = 1 from public.email_outbox o
+                   join public.lessons l on l.id = (o.payload->>'lesson_id')::uuid
+                  where o.kind = 'study_reminder' and o.user_id = :s3 and l.course_id = :faith and l.published
+                    and not exists (select 1 from public.lesson_progress lp where lp.user_id = :s3 and lp.lesson_id = l.id and lp.completed_at is not null)),
+                 '[REMINDERS] an inactive student gets one reminder for an unfinished lesson they can study');
+select public._t(public.queue_study_reminders() = 0
+                 and (select count(*) = 1 from public.email_outbox where kind = 'study_reminder' and user_id = :s3),
+                 '[REMINDERS] at most one a week (running again queues nothing)');
+select public._t(not exists (select 1 from public.email_outbox where kind = 'study_reminder' and user_id = :s1),
+                 '[REMINDERS] opted-out students get none');
+select public._t(not exists (select 1 from public.email_outbox where kind = 'study_reminder' and user_id = :s2),
+                 '[REMINDERS] recently active students get none');
+update public.profiles set reminder_emails = true where id = :s1;
+set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa"}';
+select public._t(public._denied('select public.queue_study_reminders()'), '[REMINDERS] not callable from the browser');
+reset role;
