@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { landscape } from "./landscape";
 
 export type CoverTheme = "gold" | "rose" | "sage" | "olive" | "dusk";
 
@@ -14,29 +15,6 @@ export type CourseArtProps = {
   priority?: boolean;
 };
 
-/** Small deterministic PRNG so each course gets its own, stable landscape. */
-function seeded(slug: string) {
-  let h = 2166136261;
-  for (let i = 0; i < slug.length; i += 1) h = Math.imul(h ^ slug.charCodeAt(i), 16777619);
-  return () => {
-    h += 0x6d2b79f5;
-    let t = h;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function hill(rand: () => number, baseY: number, amp: number) {
-  // A soft rolling ridge across a 400x500 canvas.
-  const a = baseY - amp * (0.4 + rand() * 0.6);
-  const b = baseY - amp * (0.2 + rand() * 0.8);
-  const c = baseY - amp * (0.3 + rand() * 0.7);
-  const x1 = 90 + rand() * 60;
-  const x2 = 250 + rand() * 60;
-  return `M0 ${a} C ${x1 * 0.6} ${a - amp * 0.4}, ${x1} ${b + amp * 0.3}, ${x1 + 40} ${b} S ${x2 - 30} ${c - amp * 0.5}, ${x2 + 20} ${c} S 380 ${a + amp * 0.2}, 400 ${b - amp * 0.2} L400 500 L0 500 Z`;
-}
-
 const titleSizes = {
   sm: "text-[1.05rem] leading-[1.02]",
   md: "text-[clamp(1.4rem,3.2vw,2rem)] leading-[0.98]",
@@ -49,10 +27,8 @@ const titleSizes = {
  * unless an uploaded cover exists. Decorative: the title is also in the page.
  */
 export function CourseArt({ title, slug, theme, imageUrl, showTitle = true, titleSize = "md", className = "", priority }: CourseArtProps) {
-  const rand = seeded(slug || title);
+  const { sunX, sunY, ridges } = landscape(slug || title);
   const id = `art-${(slug || "x").replace(/[^a-z0-9-]/gi, "")}`;
-  const sunX = 120 + rand() * 180;
-  const sunY = 150 + rand() * 80;
   return (
     // Positioned "relative" unless the caller places it (absolute/fixed) as a backdrop.
     <div className={`cover-${theme} ${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} isolate overflow-hidden ${className}`} aria-hidden="true">
@@ -78,9 +54,9 @@ export function CourseArt({ title, slug, theme, imageUrl, showTitle = true, titl
           </defs>
           <rect width="400" height="500" fill={`url(#${id}-sky)`} />
           <rect width="400" height="500" fill={`url(#${id}-sun)`} />
-          <path d={hill(rand, 330, 90)} fill={`url(#${id}-h1)`} filter={`url(#${id}-soft)`} opacity="0.9" />
-          <path d={hill(rand, 395, 80)} fill={`url(#${id}-h2)`} opacity="0.92" />
-          <path d={hill(rand, 455, 60)} fill={`url(#${id}-h3)`} />
+          <path d={ridges[0]} fill={`url(#${id}-h1)`} filter={`url(#${id}-soft)`} opacity="0.9" />
+          <path d={ridges[1]} fill={`url(#${id}-h2)`} opacity="0.92" />
+          <path d={ridges[2]} fill={`url(#${id}-h3)`} />
         </svg>
       )}
       {/* Sheen, like light across a printed cover. */}

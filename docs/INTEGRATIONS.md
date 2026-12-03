@@ -174,3 +174,17 @@ to the owner's phone (Sentry mobile app or email→SMS) before Dec 27. Free
 (Developer) tier is the plan (PLAN §9); confirm its current quota when
 creating the account. After setup, trigger a test error on staging and check
 the event in Sentry shows no cookies, headers or request bodies.
+
+## Share images (Next.js `opengraph-image`, verified 2026-12-03)
+
+Source: the bundled Next 16 docs (`01-app/03-api-reference/03-file-conventions/01-metadata/opengraph-image.md`, `04-functions/image-response.md`, `generate-metadata.md`).
+
+| Topic | What the docs say | Used in | Status |
+| - | - | - | - |
+| File convention | `opengraph-image.tsx` exports `alt`, `size`, `contentType` and a default function returning `ImageResponse` (`next/og`); `params` is a Promise. Next adds `og:image` (+ width/height/type/alt) and `twitter:image` tags. | `app/opengraph-image.tsx` (site-wide, prerendered), `app/(public)/courses/[slug]/opengraph-image.tsx` (per course, on demand) | Verified (tags checked in `tests/e2e/share-images.spec.ts`) |
+| Priority | File-based metadata overrides `openGraph.images` from `generateMetadata`. | the course page no longer sets `images` | Verified |
+| Fonts | TTF/OTF/WOFF only (Satori), read with `readFile(join(process.cwd(), …))`. | `lib/og/share-card.tsx` reuses the certificate's Inter Tight and Atkinson | Verified; fonts appear in both routes' `route.js.nft.json` after `next build` |
+| Images | Satori decodes PNG/JPEG; SVG via data URL. | Generated covers are drawn as an SVG data URL from the same seeded landscape as on-page art (`components/course/landscape.ts`); an uploaded cover is embedded when it's PNG/JPEG, otherwise the generated art is used | Tested (rendered and inspected) |
+| Privacy | Uses `getSalesCourse` (published courses only). Unknown or draft slugs get a plain academy card, so the image never reveals whether a draft exists. | same | Tested |
+
+Social platforms cache previews: after changing a course title or cover, re-scrape with the platform's debugger (e.g. Facebook Sharing Debugger) before sharing widely.

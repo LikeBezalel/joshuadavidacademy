@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   applicationName: "Joshua David Academy",
   appleWebApp: { capable: true, title: "JD Academy", statusBarStyle: "default" },
   formatDetection: { telephone: false },
+  // Large share cards; the images come from the opengraph-image files.
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

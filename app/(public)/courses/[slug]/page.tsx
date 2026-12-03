@@ -16,7 +16,7 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ checko
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await getSalesCourse((await params).slug);
   if (!c) return { title: "Course not found" };
-  return { title: c.title, description: c.subtitle ?? undefined, openGraph: { title: c.title, description: c.subtitle ?? undefined, images: c.imageUrl ? [c.imageUrl] : undefined } };
+  return { title: c.title, description: c.subtitle ?? undefined, openGraph: { title: c.title, description: c.subtitle ?? undefined } };
 }
 
 const NOTICES: Record<string, { tone: "info" | "warn"; text: string }> = {

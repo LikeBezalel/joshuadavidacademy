@@ -451,6 +451,7 @@ The review comes first. **Every day the review takes, the dates compress**, so i
 - Audio mode with the turntable and Media Session, audio upload and generation.
 - Bookshelf, book-opening, animated progress, reduced-motion variants.
 - `/conference`, legal and support pages, PWA, Sentry, OG images, analytics, announcements, settings, audit log view, reminders cron.
+  - *Built (Dec 3):* all of the above. Legal texts are drafts marked for ministry review (`lib/legal.ts`); app icons and share images use a placeholder "JD" mark until the logo arrives.
 
 **Dec 23 → 28:**
 - Real-device acceptance (iPhone with Apple Pay, Android with Google Pay, a mid-range Android for performance)

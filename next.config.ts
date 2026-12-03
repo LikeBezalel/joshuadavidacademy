@@ -15,8 +15,12 @@ const nextConfig: NextConfig = {
   // Local E2E opens the dev server at 127.0.0.1 (dev-only setting; ignored in production).
   allowedDevOrigins: ["127.0.0.1"],
   poweredByHeader: false,
-  // The certificate PDF reads its fonts from disk at runtime.
-  outputFileTracingIncludes: { "/certificates/*/pdf": ["./lib/certificate/fonts/**/*"] },
+  // The certificate PDF and the share images read their fonts from disk at runtime.
+  outputFileTracingIncludes: {
+    "/certificates/*/pdf": ["./lib/certificate/fonts/**/*"],
+    "/opengraph-image*": ["./lib/certificate/fonts/**/*"],
+    "/**/opengraph-image*": ["./lib/certificate/fonts/**/*"],
+  },
   images: {
     // Public course covers live in the public `covers` bucket (Decision 3).
     remotePatterns: supabaseUrl
