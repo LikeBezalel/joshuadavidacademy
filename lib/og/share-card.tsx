@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CoverTheme } from "@/components/course/course-art";
 import { landscape } from "@/components/course/landscape";
+import { THEME_COLORS as THEMES } from "@/lib/course-identity";
 
 /** Share images (Open Graph): 1200x630 PNG, the size the major platforms crop to. */
 export const OG_SIZE = { width: 1200, height: 630 };
@@ -12,15 +13,6 @@ export const CREAM = "#f3f0e8";
 export const MUTED = "#5e5a52";
 export const GOLD = "#c9a35b";
 export const GOLD_DEEP = "#8a6a2e";
-
-/** Same values as the .cover-* themes in app/globals.css (Satori can't read CSS variables). */
-const THEMES: Record<CoverTheme, { sky: [string, string, string]; hill: [string, string, string]; inkOn: string }> = {
-  gold: { sky: ["#f6efdf", "#e7c98d", "#c58a3a"], hill: ["#d8a24d", "#a8722e", "#6b4a22"], inkOn: "#1d160c" },
-  rose: { sky: ["#f3e6de", "#d9a98f", "#9a6a55"], hill: ["#c08770", "#8d5a47", "#573629"], inkOn: "#1f120d" },
-  sage: { sky: ["#eef0e4", "#c9cfae", "#8c9472"], hill: ["#a9b38c", "#6f7a55", "#46503a"], inkOn: "#151a10" },
-  olive: { sky: ["#f1eedc", "#d4cc95", "#8d8a4b"], hill: ["#9fa064", "#6a6d3c", "#3f4325"], inkOn: "#16170c" },
-  dusk: { sky: ["#ece4e6", "#c7aeb3", "#6f5a67"], hill: ["#8e7480", "#5d4855", "#332631"], inkOn: "#fbfaf6" },
-};
 
 export function themeOf(theme: string): CoverTheme {
   return theme in THEMES ? (theme as CoverTheme) : "gold";

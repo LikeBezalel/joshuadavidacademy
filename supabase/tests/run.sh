@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 DB=jda_test
-EXPECTED_SQL=262
+EXPECTED_SQL=266
 PSQL=(psql -v ON_ERROR_STOP=1 -X -q)
 su postgres -c "dropdb --if-exists $DB && createdb $DB"
 files="supabase/tests/supabase_stubs.sql $(ls supabase/migrations/*.sql | tr '\n' ' ') supabase/tests/rls_test.sql"

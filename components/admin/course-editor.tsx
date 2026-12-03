@@ -3,17 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { coverUploadUrl, createLesson, deleteCourse, reorderLessons, setCourseStatus, setCover, updateCourse } from "@/app/admin/courses/actions";
+import { coverUploadUrl, createLesson, deleteCourse, reorderLessons, setCourseStatus, setCover, updateCourse, type CoverKind } from "@/app/admin/courses/actions";
 import { CourseArt, type CoverTheme } from "@/components/course/course-art";
 import { Button } from "@/components/ui/button";
 import { getBrowserClient } from "@/lib/supabase/browser";
 import { clock } from "@/lib/format";
+import { courseColor, onColor } from "@/lib/course-identity";
+import { suggestColor } from "@/lib/cover-color";
 import { Field, field, Panel, StatusPill } from "./ui";
 import { useResult } from "./use-result";
 
 export type EditorCourse = {
   id: string; slug: string; title: string; subtitle: string; description: string; price: string;
   theme: CoverTheme; featured: boolean; status: "draft" | "published" | "archived"; imageUrl: string | null; students: number;
+  brandColor: string; spineUrl: string | null; backUrl: string | null;
 };
 export type EditorLesson = { id: string; title: string; published: boolean; preview: boolean; duration: number | null; video: string; hasAudio: boolean };
 
@@ -32,7 +35,7 @@ export function CourseDetails({ course }: { course: EditorCourse }) {
         onSubmit={(e) => {
           e.preventDefault();
           start(async () => {
-            const r = await updateCourse({ id: v.id, title: v.title, slug: v.slug, subtitle: v.subtitle, description: v.description, price: v.price, cover_theme: v.theme, is_featured: v.featured });
+            const r = await updateCourse({ id: v.id, title: v.title, slug: v.slug, subtitle: v.subtitle, description: v.description, price: v.price, cover_theme: v.theme, is_featured: v.featured, brand_color: v.brandColor });
             setMsg(r.ok ? { ok: true, text: "Saved." } : { ok: false, text: r.error });
             if (r.ok) router.refresh();
           });
@@ -70,6 +73,7 @@ export function CourseDetails({ course }: { course: EditorCourse }) {
             ))}
           </div>
         </fieldset>
+        <SignatureColor course={course} value={v.brandColor} theme={v.theme} onChange={(c) => set("brandColor", c)} />
         <div className="flex flex-wrap items-center gap-4">
           <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save details"}</Button>
           {msg}
@@ -79,11 +83,60 @@ export function CourseDetails({ course }: { course: EditorCourse }) {
   );
 }
 
+function SignatureColor({ course, value, theme, onChange }: { course: EditorCourse; value: string; theme: CoverTheme; onChange: (c: string) => void }) {
+  const [note, setNote] = useState<string | null>(null);
+  const shown = courseColor(value || null, theme);
+  const ink = onColor(shown);
+  return (
+    <fieldset>
+      <legend className="font-bold">Signature colour</legend>
+      <p className="text-[0.95rem] text-muted">The full-screen background behind the book on the course page. Leave empty to follow the cover colors above.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="relative size-12 cursor-pointer overflow-hidden rounded-xl ring-1 ring-line" style={{ background: shown }}>
+          <span className="sr-only">Choose signature colour</span>
+          <input type="color" value={shown} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+        </label>
+        <input aria-label="Signature colour (hex)" className={`${field} w-36 font-mono`} placeholder="#52241a" value={value} maxLength={7}
+          onChange={(e) => onChange(e.target.value.trim().toLowerCase())} />
+        {course.imageUrl && (
+          <Button type="button" variant="secondary" onClick={async () => {
+            const c = await suggestColor(course.imageUrl!);
+            if (c) { onChange(c); setNote(null); } else setNote("Couldn't read the cover. Pick a colour instead.");
+          }}>Pick from cover</Button>
+        )}
+        {value && <Button type="button" variant="ghost" onClick={() => onChange("")}>Clear</Button>}
+      </div>
+      <div className="mt-3 inline-flex items-center gap-3 rounded-xl px-4 py-2 text-[0.9rem] font-bold" style={{ background: shown, color: ink.text }}>
+        Preview of text on this colour
+      </div>
+      {note && <p className="mt-2 text-[0.95rem] text-muted">{note}</p>}
+    </fieldset>
+  );
+}
+
+const SLOTS: { kind: CoverKind; label: string; hint: string; aspect: string; width: string }[] = [
+  { kind: "front", label: "Front cover", hint: "Portrait 2:3 works best (e.g. 1600×2400). Shown exactly as designed. Without an image, the generated cover is used.", aspect: "aspect-[2/3]", width: "w-32" },
+  { kind: "spine", label: "Spine (optional)", hint: "A tall, thin strip from the book's spine. Without one, a spine is drawn from the colours.", aspect: "aspect-[1/12]", width: "w-6" },
+  { kind: "back", label: "Back cover (optional)", hint: "Shown when visitors choose “Read the back”. Without one, the description is used.", aspect: "aspect-[2/3]", width: "w-32" },
+];
+
 export function CoverUpload({ course }: { course: EditorCourse }) {
+  return (
+    <Panel title="Cover" id="cover-h">
+      <div className="grid gap-6">
+        {SLOTS.map((s) => <CoverSlot key={s.kind} course={course} slot={s} />)}
+      </div>
+    </Panel>
+  );
+}
+
+function CoverSlot({ course, slot }: { course: EditorCourse; slot: (typeof SLOTS)[number] }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [setMsg, msg] = useResult();
+  const url = slot.kind === "front" ? course.imageUrl : slot.kind === "spine" ? course.spineUrl : course.backUrl;
+  const id = `cover-file-${slot.kind}`;
   async function upload(file: File) {
     if (file.size > 10 * 1024 * 1024) return setMsg({ ok: false, text: "Images must be under 10 MB." });
     setBusy(true);
@@ -98,33 +151,46 @@ export function CoverUpload({ course }: { course: EditorCourse }) {
       setBusy(false);
       return setMsg({ ok: false, text: "The upload failed. Please try again." });
     }
-    const r = await setCover(course.id, start.data.path);
+    const r = await setCover(course.id, start.data.path, slot.kind);
     setBusy(false);
-    setMsg(r.ok ? { ok: true, text: "Cover updated." } : { ok: false, text: r.error });
+    setMsg(r.ok ? { ok: true, text: "Image updated." } : { ok: false, text: r.error });
     router.refresh();
   }
   return (
-    <Panel title="Cover" id="cover-h">
-      <div className="flex flex-wrap items-end gap-6">
-        <div className="aspect-[4/5] w-40 overflow-hidden rounded-2xl shadow-[var(--shadow-book)]">
+    <div className="flex flex-wrap items-end gap-6">
+      <div className={`${slot.aspect} ${slot.width} shrink-0 overflow-hidden rounded-md bg-cream shadow-[var(--shadow-book)]`}>
+        {slot.kind === "front" ? (
           <CourseArt title={course.title} slug={course.slug} theme={course.theme} imageUrl={course.imageUrl} titleSize="sm" className="size-full" />
-        </div>
-        <div className="space-y-3">
-          <p className="max-w-xs text-[0.95rem] text-muted">Portrait 4:5 works best (e.g. 1600×2000). Without an image, the generated cover is used.</p>
-          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="cover-file"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Uploading…" : course.imageUrl ? "Replace image" : "Upload image"}</Button>
-            {course.imageUrl && (
-              <Button type="button" variant="ghost" disabled={busy} onClick={async () => { const r = await setCover(course.id, null); setMsg(r.ok ? { ok: true, text: "Using the generated cover." } : { ok: false, text: r.error }); router.refresh(); }}>
-                Use generated cover
-              </Button>
-            )}
-          </div>
-          {msg}
-        </div>
+        ) : url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- small admin preview
+          <img src={url} alt="" className="size-full object-cover" />
+        ) : (
+          <div className="grid size-full place-items-center text-[0.8rem] text-muted">{slot.kind === "back" ? "None" : ""}</div>
+        )}
       </div>
-    </Panel>
+      <div className="min-w-0 flex-1 space-y-3">
+        <p className="font-bold">{slot.label}</p>
+        <p className="max-w-xs text-[0.95rem] text-muted">{slot.hint}</p>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id={id} aria-label={`${slot.label} image file`}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? "Uploading…" : url ? "Replace image" : "Upload image"}
+            <span className="sr-only"> ({slot.label})</span>
+          </Button>
+          {url && (
+            <Button type="button" variant="ghost" disabled={busy} onClick={async () => {
+              const r = await setCover(course.id, null, slot.kind);
+              setMsg(r.ok ? { ok: true, text: slot.kind === "front" ? "Using the generated cover." : "Removed." } : { ok: false, text: r.error });
+              router.refresh();
+            }}>
+              {slot.kind === "front" ? "Use generated cover" : "Remove"}
+            </Button>
+          )}
+        </div>
+        {msg}
+      </div>
+    </div>
   );
 }
 

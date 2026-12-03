@@ -41,6 +41,7 @@ const CourseFields = z.object({
   price: z.string().trim().regex(/^\d{1,5}(\.\d{1,2})?$/, "Enter a price like 49 or 49.99."),
   cover_theme: z.enum(THEMES),
   is_featured: z.boolean(),
+  brand_color: z.union([z.literal(""), z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Pick a colour like #52241a.")]),
 });
 
 export async function updateCourse(input: z.input<typeof CourseFields>): Promise<AdminResult> {
@@ -52,7 +53,7 @@ export async function updateCourse(input: z.input<typeof CourseFields>): Promise
     const price_cents = Math.round(Number(price) * 100);
     const { data: cur } = await db.from("courses").select("status").eq("id", id).single();
     if (cur?.status === "published" && price_cents < MIN_PRICE_CENTS) return { ok: false, error: "A published course needs a price of at least $1." };
-    const { error } = await db.from("courses").update({ ...rest, subtitle: rest.subtitle || null, description: rest.description || null, price_cents }).eq("id", id);
+    const { error } = await db.from("courses").update({ ...rest, subtitle: rest.subtitle || null, description: rest.description || null, brand_color: rest.brand_color || null, price_cents }).eq("id", id);
     if (error) return { ok: false, error: dbMessage(error) };
     await audit(db, actor, "course.update", "course", id, { ...rest, price_cents, previous_price_cents: before?.price_cents });
     // Keep Stripe in step (new Price on a price change; name on a title change). Checkout re-checks too.
@@ -99,6 +100,10 @@ export async function setCourseStatus(id: string, status: "draft" | "published" 
   });
 }
 
+/** Which artwork slot: the front cover, the spine, or the back cover of the printed book. */
+export type CoverKind = "front" | "spine" | "back";
+const COVER_COLUMN = { front: "cover_image_path", spine: "cover_spine_path", back: "cover_back_path" } as const;
+
 /** Signed upload into the public covers bucket; the browser uploads, then calls setCover. */
 export async function coverUploadUrl(id: string, contentType: string): Promise<AdminResult<{ path: string; token: string }>> {
   const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[contentType];
@@ -111,14 +116,17 @@ export async function coverUploadUrl(id: string, contentType: string): Promise<A
   });
 }
 
-export async function setCover(id: string, path: string | null): Promise<AdminResult> {
-  if (!z.uuid().safeParse(id).success || (path !== null && !path.startsWith(`${id}/`))) return { ok: false, error: "Invalid cover." };
+export async function setCover(id: string, path: string | null, kind: CoverKind = "front"): Promise<AdminResult> {
+  if (!z.uuid().safeParse(id).success || !(kind in COVER_COLUMN) || (path !== null && !path.startsWith(`${id}/`))) return { ok: false, error: "Invalid cover." };
+  const column = COVER_COLUMN[kind];
   return adminAction(async ({ actor, db }) => {
-    const { data: before } = await db.from("courses").select("cover_image_path").eq("id", id).single();
-    const { error } = await db.from("courses").update({ cover_image_path: path }).eq("id", id);
+    const { data: before } = await db.from("courses").select("cover_image_path, cover_spine_path, cover_back_path").eq("id", id).single();
+    const previous = before?.[column] ?? null;
+    const { error } = await db.from("courses").update({ [column]: path } as { [K in typeof column]?: string | null }).eq("id", id);
     if (error) return { ok: false, error: dbMessage(error) };
-    if (before?.cover_image_path && before.cover_image_path !== path) await db.storage.from("covers").remove([before.cover_image_path]);
-    await audit(db, actor, path ? "course.cover_set" : "course.cover_removed", "course", id, { path });
+    if (previous && previous !== path) await db.storage.from("covers").remove([previous]);
+    const verb = kind === "front" ? "cover" : kind;
+    await audit(db, actor, path ? `course.${verb}_set` : `course.${verb}_removed`, "course", id, { path });
     revalidatePath(`/admin/courses/${id}`);
     return { ok: true };
   });

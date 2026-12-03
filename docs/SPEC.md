@@ -148,6 +148,7 @@ These may be considered later if there is a genuine need. Nothing is built now j
   - Recent sales and items needing attention (open questions, orders flagged for review, failed emails, videos still processing)
 - **Courses:**
   - Create and edit: title, slug, description, price, cover image or generated cover theme, trailer, featured flag
+  - Course identity: front cover (2:3), optional spine and back cover images, and a signature colour (suggested from the cover) for the course page background
   - Publish and archive; reorder lessons
 - **Lessons:**
   - Create, edit and reorder lessons, and unpublish them.

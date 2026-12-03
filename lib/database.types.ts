@@ -240,7 +240,10 @@ export type Database = {
       courses: {
         Row: {
           archived_at: string | null
+          brand_color: string | null
+          cover_back_path: string | null
           cover_image_path: string | null
+          cover_spine_path: string | null
           cover_theme: string
           created_at: string
           currency: string
@@ -260,7 +263,10 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          brand_color?: string | null
+          cover_back_path?: string | null
           cover_image_path?: string | null
+          cover_spine_path?: string | null
           cover_theme?: string
           created_at?: string
           currency?: string
@@ -280,7 +286,10 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          brand_color?: string | null
+          cover_back_path?: string | null
           cover_image_path?: string | null
+          cover_spine_path?: string | null
           cover_theme?: string
           created_at?: string
           currency?: string

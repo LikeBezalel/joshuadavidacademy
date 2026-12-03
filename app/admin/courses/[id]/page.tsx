@@ -23,6 +23,7 @@ export default async function AdminCourse({ params }: { params: Promise<{ id: st
     id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle ?? "", description: c.description ?? "",
     price: (c.price_cents / 100).toFixed(c.price_cents % 100 ? 2 : 0), theme: c.cover_theme as CoverTheme, featured: c.is_featured,
     status: c.status, imageUrl: coverUrl(c.cover_image_path), students: students ?? 0,
+    brandColor: c.brand_color ?? "", spineUrl: coverUrl(c.cover_spine_path), backUrl: coverUrl(c.cover_back_path),
   };
   const ls = (lessons ?? []).map((l) => ({
     id: l.id, title: l.title, published: l.published, preview: l.is_free_preview, duration: l.duration_seconds,

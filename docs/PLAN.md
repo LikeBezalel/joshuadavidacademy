@@ -409,6 +409,7 @@ mostly empty bars.
 | `private.lock_purchase` + `transfer_access_to_other_paid_order` | D2; "a student never pays without access" | A refunded or disputed first order strands a paid second order without access; a refund racing a duplicate purchase misses it | Ask the admin to notice: the flag looks resolved after refunding the first order | 2 small functions, called in 3 places |
 | `fulfill_checkout_session(…, p_review_reason)`; unknown user → flagged order | §5 "a paid student always gets access or an admin sees it" | A price change mid-checkout, or a deleted account, would fail the webhook for 3 days and record nothing | Reject and alert: the money has already moved | 1 optional parameter, ~10 lines |
 | `courses_protect_enrolled` trigger | D2 / "lifetime access" | "Unpublish to edit" cuts paying students off | Let students see draft lessons: leaks unfinished content | 1 trigger |
+| `courses.brand_color`, `cover_spine_path`, `cover_back_path` (Dec 3, showcase) | Course pages wear each book's own colour and show its spine and back | One hard-coded palette per theme can't match real covers | Derive the colour at request time from the image: slow and unreviewable | 3 nullable columns, 1 CHECK |
 | Readable certificate numbers | Certificates read aloud or typed into `/verify` | Hex numbers with a fixed digit are ambiguous to read | — | 1 function |
 
 ## 6. Access matrix (enforced by RLS; tested)
@@ -554,7 +555,7 @@ The approved Dec 3 mockup and the reference images are the direction: clean edit
   - Controls: −15 s / play-pause / +15 s, large, with speed, and previous/next lesson in a smaller row.
   - The AirPlay button appears only where supported.
 - **Certificate:** a page reveal with a **wax seal** press, then a download.
-- **Covers:** generated gradient landscapes with typeset titles in 5 themes (`courses.cover_theme`). An uploaded image overrides it.
+- **Covers:** generated gradient landscapes with typeset titles in 5 themes (`courses.cover_theme`). An uploaded image overrides it and is shown exactly as designed (2:3, like the printed books). Optional `cover_spine_path` and `cover_back_path` dress the 3D book's spine and back ("Read the back"); without them both are drawn. `brand_color` (hex, checked in the DB) is the course's signature background; without it the theme's deepest hill colour is used. Text on it is cream or ink, chosen by contrast (`lib/course-identity.ts`).
 - **Palette** (contrast-tested in CI): cream `#F3F0E8`, ink `#141311`, panel `#1A1815`, gold `#C9A35B`, rose-brown `#9A6A55`, sage `#8C9472`.
 - **Type:** a tight grotesk for headlines (Inter Tight or similar) and Atkinson Hyperlegible Next for body text at 18px+.
 - **Motion:**

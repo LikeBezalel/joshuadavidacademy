@@ -26,8 +26,15 @@ test.describe("admin: courses and lessons", () => {
     await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
 
     // Cover image (signed upload into the public covers bucket).
-    await page.locator("#cover-file").setInputFiles(fixture("cover.png"));
-    await expect(page.getByText("Cover updated.")).toBeVisible();
+    await page.locator("#cover-file-front").setInputFiles(fixture("cover.png"));
+    await expect(page.getByText("Image updated.")).toBeVisible();
+    // Optional back cover, in its own slot.
+    await page.locator("#cover-file-back").setInputFiles(fixture("cover.png"));
+    await expect(page.getByRole("button", { name: "Remove" })).toBeVisible();
+
+    // Signature colour: suggested from the uploaded cover, then saved with the details.
+    await page.getByRole("button", { name: "Pick from cover" }).click();
+    await expect(page.getByLabel("Signature colour (hex)")).toHaveValue(/^#[0-9a-f]{6}$/);
 
     // Price + details.
     await page.getByLabel("Price (USD)").fill("39");

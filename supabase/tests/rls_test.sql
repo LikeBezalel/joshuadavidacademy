@@ -845,3 +845,20 @@ select public._t(not exists (select 1 from public.quizzes where lesson_id = :L3)
 set role authenticated; set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa"}';
 select public._t(public._denied('select public.save_quiz(''00000000-0000-0000-0000-0000000000aa'', gen_random_uuid(), ''{}'')'), '[QUIZ-ADMIN] not callable from the browser');
 reset role;
+
+-- [IDENTITY] course colour and book artwork ----------------------------------------
+select public._t((select brand_color is null and cover_spine_path is null and cover_back_path is null from public.courses where id = :faith),
+                 '[IDENTITY] new columns default to null (colour derived from the cover theme)');
+do $$ begin
+  begin
+    update public.courses set brand_color = 'maroon' where slug = 'faith';
+    perform public._t(false, '[IDENTITY] brand_color must be #rrggbb');
+  exception when check_violation then
+    perform public._t(true, '[IDENTITY] brand_color must be #rrggbb');
+  end;
+end $$;
+update public.courses set brand_color = '#52241a' where id = :faith;
+set role anon;
+select public._t((select brand_color = '#52241a' from public.courses where id = :faith), '[IDENTITY] anon can read the colour of a published course');
+select public._t(public._denied('update public.courses set brand_color = ''#000000'' where slug = ''faith'''), '[IDENTITY] browser roles cannot change it');
+reset role;
