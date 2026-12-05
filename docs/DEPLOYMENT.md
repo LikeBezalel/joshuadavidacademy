@@ -11,6 +11,20 @@ are recorded here: only names and where each value lives.
 | Domain | `www.joshuadavidacademy.com` (primary); apex 308-redirects to www | Bought through Vercel; DNS on Vercel nameservers. `.vercel.app` URLs sit behind Vercel Authentication; the custom domain is public, so the pre-launch gate is on. |
 | Database / Auth / Storage | Supabase project `joshuadavidacademy` (ref `fivkyoeobqqzcfspthub`, us-east-2, Pro org) | All migrations in `supabase/migrations/` applied and recorded in `supabase_migrations.schema_migrations`. `supabase/seed.sql` is local test data and is **not** applied. |
 | Email | Resend, domain `joshuadavidacademy.com` (us-east-1), verified | DNS: `resend._domainkey` TXT (DKIM), `send` and `rsend` CNAMEs (SPF/bounce), `_dmarc` TXT `v=DMARC1; p=none;`. |
+| Video | Bunny Stream library "Joshua David Academy" (ID `832625`, no geo-replication) | Settings below. Trial account: add a payment method before the trial ends. |
+
+## Bunny Stream library (set 2026-12-05 via the API, read back to confirm)
+
+- Embed view token authentication **on** (`PlayerTokenAuthenticationEnabled`).
+- Allowed referrers: `www.joshuadavidacademy.com`, `joshuadavidacademy.com`,
+  `joshuadavidacademy.vercel.app`; requests with no referrer blocked.
+- MP4 fallback **off**, direct play **off**.
+- Webhook URL `https://www.joshuadavidacademy.com/api/webhooks/bunny`, signed with
+  the library's Read-Only API key (the API also returns it as
+  `WebhookSigningSecret`; same value).
+- Player position memory off (our database owns resume position; the embed
+  also passes `autoplay=false`, `rememberPosition=false`).
+- MediaCage basic DRM **off** (free; not part of the approved plan).
 
 ## Supabase Auth (hosted)
 
@@ -40,6 +54,8 @@ Matches `supabase/config.toml` except where noted:
 | `RESEND_API_KEY` | Sending-only Resend key `joshuadavidacademy-site` |
 | `RESEND_WEBHOOK_SECRET` | Signing secret of the Resend webhook → `/api/webhooks/resend` (delivered, delayed, bounced, complained) |
 | `EMAIL_FROM` | `Joshua David Academy <hello@joshuadavidacademy.com>` |
+| `BUNNY_STREAM_LIBRARY_ID`, `BUNNY_STREAM_API_KEY`, `BUNNY_STREAM_READONLY_API_KEY` | From the library (API); production + preview |
+| `BUNNY_STREAM_TOKEN_AUTH_KEY` | Library → Security → "Token authentication key" (added by the owner; a library-scoped API key can't read it) |
 | `STRIPE_SECRET_KEY` (+ publishable) | Added by a Stripe integration. **No `STRIPE_WEBHOOK_SECRET` yet**, so `canSell()` keeps Enroll hidden. |
 
 Environment changes only take effect after a redeploy.
@@ -48,9 +64,10 @@ Environment changes only take effect after a redeploy.
 
 - Stripe: confirm the account and mode of the integration's key; create the
   webhook endpoint and set `STRIPE_WEBHOOK_SECRET`; later, live keys.
-- Bunny Stream: library, keys and token auth; then the video security test.
+- Bunny Stream: `BUNNY_STREAM_TOKEN_AUTH_KEY` into Vercel, redeploy, then the
+  video security test; payment method before the trial ends.
 - Sentry DSN and auth token.
 - Resend Pro before the conference; raise Supabase email/sign-in limits.
 - At launch: remove `PRELAUNCH_ACCESS_CODE` and redeploy.
 - Revoke the temporary setup tokens (Supabase "JDA setup", Vercel "JDA setup",
-  Resend "JDA setup") once setup is finished.
+  Resend "JDA setup", Bunny scoped key "JDA setup") once setup is finished.
