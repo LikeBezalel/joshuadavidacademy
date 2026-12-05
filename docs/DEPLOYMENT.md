@@ -11,7 +11,7 @@ are recorded here: only names and where each value lives.
 | Domain | `www.joshuadavidacademy.com` (primary); apex 308-redirects to www | Bought through Vercel; DNS on Vercel nameservers. `.vercel.app` URLs sit behind Vercel Authentication; the custom domain is public, so the pre-launch gate is on. |
 | Database / Auth / Storage | Supabase project `joshuadavidacademy` (ref `fivkyoeobqqzcfspthub`, us-east-2, Pro org) | All migrations in `supabase/migrations/` applied and recorded in `supabase_migrations.schema_migrations`. `supabase/seed.sql` is local test data and is **not** applied. |
 | Email | Resend, domain `joshuadavidacademy.com` (us-east-1), verified | DNS: `resend._domainkey` TXT (DKIM), `send` and `rsend` CNAMEs (SPF/bounce), `_dmarc` TXT `v=DMARC1; p=none;`. |
-| Video | Bunny Stream library "Joshua David Academy" (ID `832625`, no geo-replication) | Settings below. Trial account: add a payment method before the trial ends. |
+| Video | Bunny Stream library "Joshua David Academy" (ID `832625`, no geo-replication) | Settings below. Bunny is **prepaid**: trial credit expires with the trial, so add funds (or turn on Automatic Recharge) before it ends or playback stops. |
 
 ## Bunny Stream library (set 2026-12-05 via the API, read back to confirm)
 
@@ -25,6 +25,30 @@ are recorded here: only names and where each value lives.
 - Player position memory off (our database owns resume position; the embed
   also passes `autoplay=false`, `rememberPosition=false`).
 - MediaCage basic DRM **off** (free; not part of the approved plan).
+
+### Video security test (2026-12-05, live library, 3 s test clip, since deleted)
+
+| Request | Result |
+| - | - |
+| Embed, no token (referrer = our site) | 403 |
+| Embed, forged token (future / past expiry) | 403 / 403 |
+| Embed, no token, no referrer | 403 |
+| MP4 `play_360p.mp4` (no referrer / our referrer) | 403 / 404 (no MP4s generated) |
+| Original upload file | 403 |
+| HLS playlist, no referrer / other site's referrer | 403 / 403 |
+| HLS playlist and segment list, **spoofed** `Referer` of our site or the player | **200** |
+| Bunny status webhooks → `/api/webhooks/bunny` (production) | Delivered (3) |
+
+Not tested here: a correctly signed embed (the token key is write-only in
+Vercel); confirm by playing the first real lesson. Webhook signature acceptance
+is confirmed when an uploaded lesson turns Ready without "Check status".
+
+**Known gap:** the referrer allow-list is only a header check, so someone who
+holds a video's ID (visible in the embed URL to any student with access) can
+fetch the HLS stream with a spoofed `Referer` and save it. Embed token auth
+stops strangers from playing videos on other sites; it does not stop a paying
+student from downloading. Options: MediaCage basic DRM (free) and/or CDN token
+authentication on the files. Awaiting the owner's decision.
 
 ## Supabase Auth (hosted)
 
@@ -64,8 +88,9 @@ Environment changes only take effect after a redeploy.
 
 - Stripe: confirm the account and mode of the integration's key; create the
   webhook endpoint and set `STRIPE_WEBHOOK_SECRET`; later, live keys.
-- Bunny Stream: `BUNNY_STREAM_TOKEN_AUTH_KEY` into Vercel, redeploy, then the
-  video security test; payment method before the trial ends.
+- Bunny Stream: decide on MediaCage DRM / CDN token auth (known gap above);
+  confirm signed playback and webhook with the first real lesson; add funds or
+  Automatic Recharge before the trial ends.
 - Sentry DSN and auth token.
 - Resend Pro before the conference; raise Supabase email/sign-in limits.
 - At launch: remove `PRELAUNCH_ACCESS_CODE` and redeploy.
