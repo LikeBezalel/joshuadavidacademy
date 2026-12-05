@@ -160,7 +160,7 @@ function CoverSlot({ course, slot }: { course: EditorCourse; slot: (typeof SLOTS
     <div className="flex flex-wrap items-end gap-6">
       <div className={`${slot.aspect} ${slot.width} shrink-0 overflow-hidden rounded-md bg-cream shadow-[var(--shadow-book)]`}>
         {slot.kind === "front" ? (
-          <CourseArt title={course.title} slug={course.slug} theme={course.theme} imageUrl={course.imageUrl} titleSize="sm" className="size-full" />
+          <CourseArt title={course.title} slug={course.slug} theme={course.theme} imageUrl={course.imageUrl} showTitle={!course.imageUrl} titleSize="sm" className="size-full" />
         ) : url ? (
           // eslint-disable-next-line @next/next/no-img-element -- small admin preview
           <img src={url} alt="" className="size-full object-cover" />

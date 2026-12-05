@@ -88,7 +88,7 @@ export function Book({
             opening && !reduce ? "[transform:rotateY(-150deg)]" : ""
           }`}
         >
-          <CourseArt title={book.title} slug={book.slug} theme={book.theme} imageUrl={book.imageUrl} titleSize={titleSize ?? (size === "lg" ? "lg" : size === "sm" ? "sm" : "md")} className="size-full" />
+          <CourseArt title={book.title} slug={book.slug} theme={book.theme} imageUrl={book.imageUrl} showTitle={!book.imageUrl} titleSize={titleSize ?? (size === "lg" ? "lg" : size === "sm" ? "sm" : "md")} className="size-full" />
           {typeof book.progress === "number" && book.progress > 0 && (
             <div className="absolute inset-x-[9%] bottom-[7%] h-1.5 overflow-hidden rounded-full bg-black/20">
               <div className="h-full rounded-full bg-paper" style={{ width: `${Math.min(100, book.progress)}%` }} />
